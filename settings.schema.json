@@ -1,0 +1,328 @@
+{
+  "properties": {
+    "enabled": {
+      "type": "boolean",
+      "title": "Enable AMII",
+      "description": "Enable or disable MIKU anime meme reactions.",
+      "group": "General",
+      "default": true
+    },
+    "showMoodStatusBar": {
+      "type": "boolean",
+      "title": "Show MIKU mood in status bar",
+      "description": "Display MIKU's current mood and quick menu in the OpenIDEA status bar.",
+      "group": "General",
+      "default": true
+    },
+    "position": {
+      "type": "string",
+      "title": "Meme anchor position",
+      "description": "Screen anchor position for floating anime meme overlays.",
+      "group": "Display",
+      "enum": [
+        "top-left",
+        "top-center",
+        "top-right",
+        "middle-left",
+        "center",
+        "middle-right",
+        "bottom-left",
+        "bottom-center",
+        "bottom-right"
+      ],
+      "default": "top-right"
+    },
+    "idlePosition": {
+      "type": "string",
+      "title": "Idle meme anchor position",
+      "description": "Screen anchor position for idle and waiting anime memes.",
+      "group": "Display",
+      "enum": [
+        "top-left",
+        "top-center",
+        "top-right",
+        "middle-left",
+        "center",
+        "middle-right",
+        "bottom-left",
+        "bottom-center",
+        "bottom-right"
+      ],
+      "default": "center"
+    },
+    "dismissalMode": {
+      "type": "string",
+      "title": "Dismissal mode",
+      "description": "How memes dismiss: after a timer ('timed') or when you type or edit ('focus-loss').",
+      "group": "Display",
+      "enum": [
+        "timed",
+        "focus-loss"
+      ],
+      "default": "timed"
+    },
+    "timedDurationSeconds": {
+      "type": "integer",
+      "title": "Timed duration (seconds)",
+      "description": "Duration in seconds (1–60) before timed memes automatically dismiss.",
+      "group": "Display",
+      "default": 4
+    },
+    "invulnerabilityDurationSeconds": {
+      "type": "integer",
+      "title": "Focus-loss grace period (seconds)",
+      "description": "Seconds (0–30) before editor activity dismisses a focus-loss meme.",
+      "group": "Display",
+      "default": 3
+    },
+    "capDimensions": {
+      "type": "boolean",
+      "title": "Cap meme dimensions",
+      "description": "Scale oversized meme images down to Max Width / Max Height while preserving aspect ratio.",
+      "group": "Display",
+      "default": false
+    },
+    "maxWidth": {
+      "type": "integer",
+      "title": "Max width (px)",
+      "description": "Maximum meme width in pixels (40–800) when dimension capping is enabled.",
+      "group": "Display",
+      "default": 320
+    },
+    "maxHeight": {
+      "type": "integer",
+      "title": "Max height (px)",
+      "description": "Maximum meme height in pixels (40–800) when dimension capping is enabled.",
+      "group": "Display",
+      "default": 320
+    },
+    "infoOnClick": {
+      "type": "boolean",
+      "title": "Show meme info badge",
+      "description": "Display character, anime, and category details on hover or click.",
+      "group": "Display",
+      "default": true
+    },
+    "minimalMode": {
+      "type": "boolean",
+      "title": "Minimal mode",
+      "description": "Show lightweight IDE notifications with MIKU's mood instead of floating overlays.",
+      "group": "Display",
+      "default": false
+    },
+    "discreetMode": {
+      "type": "boolean",
+      "title": "Discreet mode",
+      "description": "Suppress automatic meme popups while keeping mood tracking active.",
+      "group": "Display",
+      "default": false
+    },
+    "soundEnabled": {
+      "type": "boolean",
+      "title": "Enable sound effects",
+      "description": "Play AMII audio clips alongside memes when available.",
+      "group": "Sound",
+      "default": true
+    },
+    "soundVolume": {
+      "type": "integer",
+      "title": "Sound volume (%)",
+      "description": "Audio playback volume from 0 to 100.",
+      "group": "Sound",
+      "default": 65
+    },
+    "allowFrustration": {
+      "type": "boolean",
+      "title": "Allow MIKU frustration",
+      "description": "Let MIKU escalate to Frustrated and Enraged after repeated negative events.",
+      "group": "Personality",
+      "default": true
+    },
+    "eventsBeforeFrustration": {
+      "type": "integer",
+      "title": "Negative events before frustration",
+      "description": "Number of negative events (1–50) before MIKU can become frustrated.",
+      "group": "Personality",
+      "default": 5
+    },
+    "probabilityOfFrustration": {
+      "type": "integer",
+      "title": "Frustration probability (%)",
+      "description": "Chance (0–100) of MIKU becoming frustrated once the negative event threshold is reached.",
+      "group": "Personality",
+      "default": 75
+    },
+    "eventStartup": {
+      "type": "boolean",
+      "title": "Startup greeting",
+      "description": "Show a welcoming meme when OpenIDEA starts.",
+      "group": "Events",
+      "default": true
+    },
+    "eventDiagnostics": {
+      "type": "boolean",
+      "title": "React to diagnostics / errors",
+      "description": "React when project error counts rise (negative) or clear back to zero (positive).",
+      "group": "Events",
+      "default": true
+    },
+    "diagnosticsCooldownSeconds": {
+      "type": "integer",
+      "title": "Diagnostics reaction cooldown (seconds)",
+      "description": "Minimum seconds (1–300) between automatic diagnostic reactions.",
+      "group": "Events",
+      "default": 8
+    },
+    "eventVcs": {
+      "type": "boolean",
+      "title": "React to VCS events",
+      "description": "React positively to repository commits, checkouts, and fetches.",
+      "group": "Events",
+      "default": true
+    },
+    "eventIdle": {
+      "type": "boolean",
+      "title": "Idle / waiting reactions",
+      "description": "Show Patient, Bored, and Tired memes when you step away from the IDE.",
+      "group": "Events",
+      "default": true
+    },
+    "idleTimeoutMinutes": {
+      "type": "integer",
+      "title": "Idle timeout (minutes)",
+      "description": "Minutes of inactivity (1–120) before MIKU enters idle waiting states.",
+      "group": "Events",
+      "default": 5
+    },
+    "eventSilence": {
+      "type": "boolean",
+      "title": "Silence breaker",
+      "description": "Show a motivating meme after long periods without any meme activity.",
+      "group": "Events",
+      "default": false
+    },
+    "silenceTimeoutMinutes": {
+      "type": "integer",
+      "title": "Silence timeout (minutes)",
+      "description": "Minutes without a meme (1–240) before triggering a silence breaker reaction.",
+      "group": "Events",
+      "default": 20
+    },
+    "preferredCharacters": {
+      "type": "array",
+      "title": "Preferred characters",
+      "description": "Character names to prioritize when picking memes (case-insensitive substring match).",
+      "group": "Content",
+      "items": {
+        "type": "string"
+      },
+      "default": []
+    },
+    "blacklistedCharacters": {
+      "type": "array",
+      "title": "Blacklisted characters",
+      "description": "Character names to exclude from meme selection.",
+      "group": "Content",
+      "items": {
+        "type": "string"
+      },
+      "default": []
+    },
+    "preferredGenders": {
+      "type": "array",
+      "title": "Preferred character genders",
+      "description": "Character genders to include: female, male, other.",
+      "group": "Content",
+      "items": {
+        "type": "string"
+      },
+      "default": [
+        "female",
+        "male",
+        "other"
+      ]
+    },
+    "onlyCustomAssets": {
+      "type": "boolean",
+      "title": "Only use custom assets",
+      "description": "Disable the remote AMII catalog and use only your custom local memes.",
+      "group": "Content",
+      "default": false
+    },
+    "allowSuggestive": {
+      "type": "boolean",
+      "title": "Allow suggestive content",
+      "description": "Include suggestive/lewd tagged memes from the catalog or custom suggestive/ folders.",
+      "group": "Content",
+      "default": false
+    },
+    "hookEnabled": {
+      "type": "boolean",
+      "title": "Enable AI tool & CLI hooks",
+      "description": "Watch hook_event.json in the plugin directory for external hooks from agy, claude, codex, or CLI scripts.",
+      "group": "Hooks",
+      "default": true
+    },
+    "hookEventWhitelist": {
+      "type": "array",
+      "title": "Whitelisted hook events",
+      "description": "Only these hook events trigger reactions (default: test-pass). Built-in: test-pass, test-fail, command-pass, command-fail, agent-stop, agent-error, agent-cancel, agent-waiting, session-start, or any custom event name.",
+      "group": "Hooks",
+      "items": {
+        "type": "string"
+      },
+      "default": [
+        "test-pass"
+      ]
+    },
+    "hookCommandWhitelist": {
+      "type": "array",
+      "title": "Whitelisted test commands",
+      "description": "Command prefixes recognized as test runs for test-pass and test-fail hook events.",
+      "group": "Hooks",
+      "items": {
+        "type": "string"
+      },
+      "default": [
+        "cargo test",
+        "cargo nextest",
+        "pytest",
+        "python -m unittest",
+        "python3 -m unittest",
+        "npm test",
+        "npm run test",
+        "pnpm test",
+        "pnpm run test",
+        "yarn test",
+        "bun test",
+        "jest",
+        "vitest",
+        "mocha",
+        "playwright",
+        "cypress",
+        "go test",
+        "mvn test",
+        "gradle test",
+        "./gradlew test",
+        "dotnet test",
+        "flutter test",
+        "rspec",
+        "phpunit"
+      ]
+    },
+    "hookCooldownSeconds": {
+      "type": "integer",
+      "title": "Hook reaction cooldown (seconds)",
+      "description": "Minimum seconds (0–300) between automatic hook-triggered memes.",
+      "group": "Hooks",
+      "default": 5
+    },
+    "hookMatchWorkspace": {
+      "type": "boolean",
+      "title": "Match hook working directory to workspace",
+      "description": "When a hook includes cwd, only react in the OpenIDEA window matching that project directory.",
+      "group": "Hooks",
+      "default": true
+    }
+  }
+}

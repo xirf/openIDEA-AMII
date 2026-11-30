@@ -1,0 +1,7 @@
+/target
+dist/*.wasm
+dist/*.wasm.sources
+*.oiplugin
+__pycache__/
+*.pyc
+.DS_Store

@@ -1,0 +1,1023 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AMII — MIKU Control Center</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 16px;
+      color: var(--openidea-fg);
+      font-family: var(--openidea-font-ui, system-ui, -apple-system, sans-serif);
+      font-size: var(--openidea-font-size, 13px);
+      background: var(--openidea-bg);
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--openidea-border);
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .mood-badge {
+      font-size: 28px;
+      line-height: 1;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 16px;
+      color: var(--openidea-fg-strong);
+    }
+
+    .sub {
+      color: var(--openidea-fg-muted);
+      font-size: 12px;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .card {
+      background: var(--openidea-bg-elevated);
+      border: 1px solid var(--openidea-border);
+      border-radius: 8px;
+      padding: 12px;
+    }
+
+    .card-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--openidea-fg-muted);
+      margin-bottom: 10px;
+    }
+
+    button, select, input[type="number"] {
+      border: 1px solid var(--openidea-border);
+      background: var(--openidea-bg-input);
+      color: var(--openidea-fg);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font: inherit;
+    }
+
+    button {
+      cursor: pointer;
+      font-weight: 500;
+    }
+
+    button:hover {
+      background: var(--openidea-bg-hover);
+      border-color: var(--openidea-accent);
+    }
+
+    button.primary {
+      background: var(--openidea-accent);
+      color: var(--openidea-fg-on-accent);
+      border-color: var(--openidea-accent);
+      font-weight: 600;
+    }
+
+    button.sm {
+      padding: 4px 8px;
+      font-size: 11px;
+    }
+
+    .dual-grids {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+
+    .anchor-box-title {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+      font-weight: 600;
+    }
+
+    .pos-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 5px;
+      padding: 8px;
+      border-radius: 8px;
+      border: 1px dashed var(--openidea-border);
+      background: var(--openidea-bg);
+    }
+
+    .pos-cell {
+      height: 30px;
+      font-size: 11px;
+    }
+
+    .pos-cell.active {
+      background: var(--openidea-accent);
+      color: var(--openidea-fg-on-accent);
+      border-color: var(--openidea-accent);
+      font-weight: 700;
+    }
+
+    .form-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .form-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .form-row input[type="number"] {
+      width: 82px;
+      padding: 4px 6px;
+    }
+
+    .slider-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      width: 170px;
+    }
+
+    .slider-wrap input[type="range"] {
+      flex: 1;
+      accent-color: var(--openidea-accent);
+    }
+
+    .preview-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 170px;
+      gap: 8px;
+      background: var(--openidea-bg);
+      border-radius: 8px;
+      padding: 10px;
+      border: 1px solid var(--openidea-border);
+    }
+
+    .preview-box img {
+      max-width: 100%;
+      max-height: 150px;
+      border-radius: 8px;
+      object-fit: contain;
+    }
+
+    .custom-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+
+    .custom-list {
+      max-height: 120px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .custom-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 4px 8px;
+      border-radius: 6px;
+      background: var(--openidea-bg);
+      border: 1px solid var(--openidea-border);
+      font-size: 12px;
+    }
+
+    .mono-path {
+      font-family: var(--openidea-font-mono, monospace);
+      font-size: 11px;
+      color: var(--openidea-fg-muted);
+      word-break: break-all;
+      white-space: pre-line;
+      margin-bottom: 8px;
+    }
+
+    .cat-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .cat-pill {
+      padding: 4px 9px;
+      font-size: 11px;
+      border-radius: 999px;
+    }
+
+    .span-2 {
+      grid-column: 1 / -1;
+    }
+
+    .chip-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 6px 0 8px;
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: var(--openidea-bg);
+      border: 1px solid var(--openidea-border);
+      font-size: 11px;
+      font-family: var(--openidea-font-mono, monospace);
+    }
+
+    .chip button {
+      border: none;
+      background: transparent;
+      padding: 0 2px;
+      font-size: 12px;
+      line-height: 1;
+      color: var(--openidea-fg-muted);
+    }
+
+    .chip button:hover {
+      color: var(--openidea-danger, #f75464);
+      background: transparent;
+    }
+
+    .event-checks {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+      margin: 6px 0 10px;
+    }
+
+    .event-check {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 8px;
+      border-radius: 6px;
+      background: var(--openidea-bg);
+      border: 1px solid var(--openidea-border);
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .inline-add {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    .inline-add input[type="text"] {
+      flex: 1;
+      border: 1px solid var(--openidea-border);
+      background: var(--openidea-bg-input);
+      color: var(--openidea-fg);
+      border-radius: 6px;
+      padding: 5px 8px;
+      font: inherit;
+    }
+
+    .tab-row {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+
+    .tab-row button.active {
+      background: var(--openidea-accent);
+      color: var(--openidea-fg-on-accent);
+      border-color: var(--openidea-accent);
+    }
+
+    pre.snippet {
+      margin: 0;
+      padding: 10px;
+      border-radius: 6px;
+      border: 1px solid var(--openidea-border);
+      background: var(--openidea-bg);
+      color: var(--openidea-fg);
+      font-family: var(--openidea-font-mono, monospace);
+      font-size: 11px;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="header-left">
+      <span id="moodEmoji" class="mood-badge">😌</span>
+      <div>
+        <h1 id="moodTitle">AMII — MIKU is Calm</h1>
+        <div id="assetStats" class="sub">Loading catalog...</div>
+      </div>
+    </div>
+    <div class="actions">
+      <button id="btnRandom" class="primary" type="button">Show Random Meme</button>
+      <button id="btnPrev" type="button">Previous</button>
+      <button id="btnClear" type="button">Clear</button>
+      <button id="btnRelax" type="button">Relax MIKU</button>
+      <button id="btnSync" type="button">Sync Catalog</button>
+      <button id="btnClose" type="button">Close</button>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title"><span>9-Point Anchor Grids</span></div>
+      <div class="dual-grids">
+        <div>
+          <div class="anchor-box-title">
+            <span>Main Meme</span>
+            <button id="btnTestMain" class="sm" type="button">Test</button>
+          </div>
+          <div id="mainPosGrid" class="pos-grid"></div>
+        </div>
+        <div>
+          <div class="anchor-box-title">
+            <span>Idle Meme</span>
+            <button id="btnTestIdle" class="sm" type="button">Test</button>
+          </div>
+          <div id="idlePosGrid" class="pos-grid"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>Live Preview</span></div>
+      <div class="preview-box">
+        <img id="previewImg" style="display:none;" alt="Last AMII Meme" />
+        <div id="previewText" class="sub">Trigger a meme to preview it here.</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>Display &amp; Dismissal</span></div>
+      <div class="form-list">
+        <div class="form-row">
+          <span>Dismissal mode</span>
+          <select id="selDismissal">
+            <option value="timed">Timed</option>
+            <option value="focus-loss">Focus loss (on activity)</option>
+          </select>
+        </div>
+        <div class="form-row">
+          <span>Timed duration (seconds)</span>
+          <input id="numTimed" type="number" min="1" max="60" />
+        </div>
+        <div class="form-row">
+          <span>Focus-loss grace period (seconds)</span>
+          <input id="numGrace" type="number" min="0" max="30" />
+        </div>
+        <label class="form-row">
+          <span>Cap meme dimensions</span>
+          <input id="chkCap" type="checkbox" />
+        </label>
+        <div class="form-row">
+          <span>Max width / height (px)</span>
+          <div style="display:flex;gap:6px;">
+            <input id="numMaxW" type="number" min="40" max="800" />
+            <input id="numMaxH" type="number" min="40" max="800" />
+          </div>
+        </div>
+        <label class="form-row">
+          <span>Show meme info badge on hover/click</span>
+          <input id="chkInfo" type="checkbox" />
+        </label>
+        <label class="form-row">
+          <span>Discreet mode (suppress auto popups)</span>
+          <input id="chkDiscreet" type="checkbox" />
+        </label>
+        <label class="form-row">
+          <span>Minimal mode (IDE notifications)</span>
+          <input id="chkMinimal" type="checkbox" />
+        </label>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>Sound &amp; Personality</span></div>
+      <div class="form-list">
+        <label class="form-row">
+          <span>Enable AMII overall</span>
+          <input id="chkEnabled" type="checkbox" />
+        </label>
+        <label class="form-row">
+          <span>Enable sound effects</span>
+          <input id="chkSound" type="checkbox" />
+        </label>
+        <div class="form-row">
+          <span>Sound volume (%)</span>
+          <div class="slider-wrap">
+            <input id="rngVolume" type="range" min="0" max="100" step="5" />
+            <span id="volLabel" style="min-width:26px;text-align:right;">65</span>
+          </div>
+        </div>
+        <label class="form-row">
+          <span>Allow MIKU frustration</span>
+          <input id="chkFrustration" type="checkbox" />
+        </label>
+        <div class="form-row">
+          <span>Negative events before frustration</span>
+          <input id="numThreshold" type="number" min="1" max="50" />
+        </div>
+        <div class="form-row">
+          <span>Frustration probability (%)</span>
+          <input id="numProb" type="number" min="0" max="100" />
+        </div>
+        <label class="form-row">
+          <span>Only use custom assets</span>
+          <input id="chkOnlyCustom" type="checkbox" />
+        </label>
+        <label class="form-row">
+          <span>Allow suggestive content</span>
+          <input id="chkSuggestive" type="checkbox" />
+        </label>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>Custom Assets</span>
+        <button id="btnRescan" class="sm" type="button">Rescan Folder</button>
+      </div>
+      <div id="pluginDirPath" class="mono-path"></div>
+      <div class="custom-controls">
+        <select id="selImportCat">
+          <option value="7">Motivation</option>
+          <option value="3">Celebration</option>
+          <option value="4">Happy</option>
+          <option value="5">Smug</option>
+          <option value="8">Welcoming</option>
+          <option value="12">Shocked</option>
+          <option value="13">Disappointment</option>
+          <option value="1">Frustration</option>
+          <option value="2">Enraged</option>
+          <option value="18">Pouting</option>
+          <option value="17">Patiently Waiting</option>
+          <option value="15">Bored</option>
+          <option value="16">Tired</option>
+          <option value="14">Alert</option>
+        </select>
+        <label style="display:flex;align-items:center;gap:4px;font-size:12px;">
+          <input id="chkImportSuggestive" type="checkbox" />
+          <span>Suggestive</span>
+        </label>
+        <button id="btnImport" class="primary sm" type="button">Import Image/GIF...</button>
+      </div>
+      <div id="customList" class="custom-list"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>Mood Preview Deck</span></div>
+      <div class="cat-grid">
+        <button class="cat-pill" type="button" data-cat="8">👋 Welcoming</button>
+        <button class="cat-pill" type="button" data-cat="3">🎉 Celebration</button>
+        <button class="cat-pill" type="button" data-cat="4">😊 Happy</button>
+        <button class="cat-pill" type="button" data-cat="0">👍 Acknowledgement</button>
+        <button class="cat-pill" type="button" data-cat="5">😏 Smug</button>
+        <button class="cat-pill" type="button" data-cat="7">🔥 Motivation</button>
+        <button class="cat-pill" type="button" data-cat="10">💪 Encouragement</button>
+        <button class="cat-pill" type="button" data-cat="12">😱 Shocked</button>
+        <button class="cat-pill" type="button" data-cat="18">😤 Pouting</button>
+        <button class="cat-pill" type="button" data-cat="13">😞 Disappointment</button>
+        <button class="cat-pill" type="button" data-cat="11">🤭 Mocking</button>
+        <button class="cat-pill" type="button" data-cat="1">😠 Frustration</button>
+        <button class="cat-pill" type="button" data-cat="2">🤬 Enraged</button>
+        <button class="cat-pill" type="button" data-cat="17">⏳ Waiting</button>
+        <button class="cat-pill" type="button" data-cat="15">🥱 Bored</button>
+        <button class="cat-pill" type="button" data-cat="16">😴 Tired</button>
+        <button class="cat-pill" type="button" data-cat="14">🚨 Alert</button>
+      </div>
+    </div>
+
+    <div class="card span-2">
+      <div class="card-title">
+        <span>AI Tool &amp; CLI Hooks (agy, claude, codex, generic)</span>
+        <button id="btnTestHook" class="sm primary" type="button">Test Hook</button>
+      </div>
+      <div class="grid-2" style="margin-bottom:10px;">
+        <div class="form-list">
+          <label class="form-row">
+            <span>Enable hook watcher</span>
+            <input id="chkHookEnabled" type="checkbox" />
+          </label>
+          <label class="form-row">
+            <span>Match hook cwd to workspace</span>
+            <input id="chkHookWorkspace" type="checkbox" />
+          </label>
+          <div class="form-row">
+            <span>Hook cooldown (seconds)</span>
+            <input id="numHookCooldown" type="number" min="0" max="300" />
+          </div>
+        </div>
+        <div>
+          <div class="sub" style="margin-bottom:4px;">Helper script &amp; inbox path</div>
+          <div id="hookPathsInfo" class="mono-path"></div>
+        </div>
+      </div>
+
+      <div style="font-weight:600;margin-bottom:4px;">Whitelisted Events (whitelist-first; default: test-pass only)</div>
+      <div id="builtinHookEvents" class="event-checks"></div>
+      <div class="inline-add">
+        <input id="txtCustomEvent" type="text" placeholder="Add custom hook event (e.g. deploy, lint-pass)" />
+        <button id="btnAddEvent" type="button">Add Event</button>
+      </div>
+      <div id="customHookEvents" class="chip-list"></div>
+
+      <div style="font-weight:600;margin-bottom:4px;">Whitelisted Test Commands (for test-pass / test-fail)</div>
+      <div class="inline-add">
+        <input id="txtTestCmd" type="text" placeholder="Add test command prefix (e.g. make test, just test)" />
+        <button id="btnAddTestCmd" type="button">Add Command</button>
+      </div>
+      <div id="testCmdList" class="chip-list"></div>
+
+      <div style="font-weight:600;margin-bottom:6px;">Setup Snippets</div>
+      <div class="tab-row">
+        <button class="sm active" type="button" data-hook-tab="agy">Antigravity (agy)</button>
+        <button class="sm" type="button" data-hook-tab="claude">Claude Code</button>
+        <button class="sm" type="button" data-hook-tab="codex">Codex CLI</button>
+        <button class="sm" type="button" data-hook-tab="cli">Generic CLI</button>
+        <button id="btnCopySnippet" class="sm" type="button" style="margin-left:auto;">Copy Snippet</button>
+      </div>
+      <pre id="hookSnippet" class="snippet"></pre>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const ANCHORS = [
+        ['top-left', '↖'],
+        ['top-center', '↑'],
+        ['top-right', '↗'],
+        ['middle-left', '←'],
+        ['center', '•'],
+        ['middle-right', '→'],
+        ['bottom-left', '↙'],
+        ['bottom-center', '↓'],
+        ['bottom-right', '↘'],
+      ];
+
+      const BUILTIN_EVENTS = [
+        ['test-pass', 'test-pass (Celebrate)'],
+        ['test-fail', 'test-fail (Negative)'],
+        ['agent-stop', 'agent-stop (Turn finished)'],
+        ['agent-error', 'agent-error (Agent failed)'],
+        ['agent-cancel', 'agent-cancel (Pouting)'],
+        ['agent-waiting', 'agent-waiting (Alert)'],
+        ['session-start', 'session-start (Welcome)'],
+        ['command-pass', 'command-pass (Any cmd)'],
+        ['command-fail', 'command-fail (Any fail)'],
+      ];
+
+      let state = null;
+      let activeHookTab = 'agy';
+
+      function post(msg) {
+        openidea.postMessage(JSON.stringify(msg));
+      }
+
+      function toBase64(bytes) {
+        let binary = '';
+        const chunk = 0x8000;
+        for (let i = 0; i < bytes.length; i += chunk) {
+          binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+        }
+        return btoa(binary);
+      }
+
+      function renderGrid(containerId, activeAnchor, msgType) {
+        const el = document.getElementById(containerId);
+        el.innerHTML = '';
+        for (const [anchor, glyph] of ANCHORS) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'pos-cell' + (anchor === activeAnchor ? ' active' : '');
+          btn.title = anchor;
+          btn.textContent = glyph;
+          btn.addEventListener('click', () => post({ type: msgType, anchor }));
+          el.appendChild(btn);
+        }
+      }
+
+      function renderCustomList(entries) {
+        const list = document.getElementById('customList');
+        list.innerHTML = '';
+        if (!entries || entries.length === 0) {
+          const empty = document.createElement('div');
+          empty.className = 'sub';
+          empty.textContent = 'No imported custom memes yet.';
+          list.appendChild(empty);
+          return;
+        }
+        for (const item of entries) {
+          const row = document.createElement('div');
+          row.className = 'custom-item';
+
+          const label = document.createElement('span');
+          label.textContent = item.alt + (item.isSuggestive ? ' [suggestive]' : '');
+
+          const del = document.createElement('button');
+          del.type = 'button';
+          del.className = 'sm';
+          del.textContent = 'Remove';
+          del.addEventListener('click', () => post({ type: 'deleteCustom', id: item.id }));
+
+          row.appendChild(label);
+          row.appendChild(del);
+          list.appendChild(row);
+        }
+      }
+
+      function renderHookWhitelists(cfg) {
+        const events = Array.isArray(cfg.hookEventWhitelist) ? cfg.hookEventWhitelist : ['test-pass'];
+        const eventSet = new Set(events.map((e) => String(e).toLowerCase()));
+        const builtinWrap = document.getElementById('builtinHookEvents');
+        builtinWrap.innerHTML = '';
+
+        for (const [key, label] of BUILTIN_EVENTS) {
+          const row = document.createElement('label');
+          row.className = 'event-check';
+          const cb = document.createElement('input');
+          cb.type = 'checkbox';
+          cb.checked = eventSet.has(key);
+          cb.addEventListener('change', () => {
+            const next = events.filter((e) => String(e).toLowerCase() !== key);
+            if (cb.checked) next.push(key);
+            post({ type: 'updateSetting', key: 'hookEventWhitelist', value: next });
+          });
+          const span = document.createElement('span');
+          span.textContent = label;
+          row.appendChild(cb);
+          row.appendChild(span);
+          builtinWrap.appendChild(row);
+        }
+
+        const builtinKeys = new Set(BUILTIN_EVENTS.map(([k]) => k));
+        const customEvents = events.filter((e) => !builtinKeys.has(String(e).toLowerCase()));
+        const customWrap = document.getElementById('customHookEvents');
+        customWrap.innerHTML = '';
+        for (const name of customEvents) {
+          const chip = document.createElement('span');
+          chip.className = 'chip';
+          chip.textContent = name;
+          const x = document.createElement('button');
+          x.type = 'button';
+          x.textContent = '×';
+          x.addEventListener('click', () => {
+            const next = events.filter((e) => e !== name);
+            post({ type: 'updateSetting', key: 'hookEventWhitelist', value: next });
+          });
+          chip.appendChild(x);
+          customWrap.appendChild(chip);
+        }
+
+        const cmds = Array.isArray(cfg.hookCommandWhitelist) ? cfg.hookCommandWhitelist : [];
+        const cmdWrap = document.getElementById('testCmdList');
+        cmdWrap.innerHTML = '';
+        for (const cmd of cmds) {
+          const chip = document.createElement('span');
+          chip.className = 'chip';
+          chip.textContent = cmd;
+          const x = document.createElement('button');
+          x.type = 'button';
+          x.textContent = '×';
+          x.addEventListener('click', () => {
+            const next = cmds.filter((c) => c !== cmd);
+            post({ type: 'updateSetting', key: 'hookCommandWhitelist', value: next });
+          });
+          chip.appendChild(x);
+          cmdWrap.appendChild(chip);
+        }
+      }
+
+      function renderHookSnippet() {
+        const script = (state && state.hookScriptPath) || '<pluginDir>/amii-hook.py';
+        const cmdLine = 'python3 "' + script + '"';
+        let text = '';
+        if (activeHookTab === 'agy') {
+          text =
+            '// ~/.gemini/config/hooks.json (or .agents/hooks.json)\n' +
+            JSON.stringify(
+              {
+                amii: {
+                  PostToolUse: [
+                    {
+                      matcher: 'run_command',
+                      hooks: [{ type: 'command', command: cmdLine, timeout: 5 }],
+                    },
+                  ],
+                  Stop: [{ type: 'command', command: cmdLine, timeout: 5 }],
+                },
+              },
+              null,
+              2
+            );
+        } else if (activeHookTab === 'claude') {
+          text =
+            '// ~/.claude/settings.json (or .claude/settings.json)\n' +
+            JSON.stringify(
+              {
+                hooks: {
+                  PostToolUse: [
+                    {
+                      matcher: 'Bash',
+                      hooks: [{ type: 'command', command: cmdLine, timeout: 5 }],
+                    },
+                  ],
+                  PostToolUseFailure: [
+                    {
+                      matcher: 'Bash',
+                      hooks: [{ type: 'command', command: cmdLine, timeout: 5 }],
+                    },
+                  ],
+                  Stop: [{ hooks: [{ type: 'command', command: cmdLine, timeout: 5 }] }],
+                },
+              },
+              null,
+              2
+            );
+        } else if (activeHookTab === 'codex') {
+          text =
+            '// ~/.codex/hooks.json (for Bash PostToolUse & Stop)\n' +
+            JSON.stringify(
+              {
+                hooks: {
+                  PostToolUse: [
+                    {
+                      matcher: 'Bash',
+                      hooks: [{ type: 'command', command: cmdLine, timeout: 5 }],
+                    },
+                  ],
+                  Stop: [{ hooks: [{ type: 'command', command: cmdLine, timeout: 5 }] }],
+                },
+              },
+              null,
+              2
+            ) +
+            '\n\n# Or in ~/.codex/config.toml (for agent-stop turn notifications):\n' +
+            'notify = ["python3", ' +
+            JSON.stringify(script) +
+            ']';
+        } else {
+          text =
+            '# Run after any test command:\n' +
+            cmdLine +
+            ' --cmd "cargo test" --exit $?\n\n' +
+            '# Or emit a custom whitelisted event:\n' +
+            cmdLine +
+            ' --event deploy --outcome positive --category smug --title "Shipped!"';
+        }
+        document.getElementById('hookSnippet').textContent = text;
+      }
+
+      function applyState(next) {
+        state = next;
+        document.getElementById('moodEmoji').textContent = next.mood.emoji;
+        document.getElementById('moodTitle').textContent =
+          'AMII — MIKU is ' + next.mood.label +
+          ' (' + next.mood.positiveCount + ' positive / ' + next.mood.negativeCount + ' negative)';
+        document.getElementById('assetStats').textContent =
+          next.stats.visuals +
+          ' visuals • ' +
+          next.stats.audibles +
+          ' sounds • ' +
+          next.stats.custom +
+          ' custom assets';
+
+        renderGrid('mainPosGrid', next.config.position, 'setPosition');
+        renderGrid('idlePosGrid', next.config.idlePosition, 'setIdlePosition');
+
+        document.getElementById('selDismissal').value = next.config.dismissalMode;
+        document.getElementById('numTimed').value = String(next.config.timedDurationSeconds);
+        document.getElementById('numGrace').value = String(next.config.invulnerabilityDurationSeconds);
+        document.getElementById('chkCap').checked = !!next.config.capDimensions;
+        document.getElementById('numMaxW').value = String(next.config.maxWidth);
+        document.getElementById('numMaxH').value = String(next.config.maxHeight);
+        document.getElementById('chkInfo').checked = !!next.config.infoOnClick;
+        document.getElementById('chkDiscreet').checked = !!next.config.discreetMode;
+        document.getElementById('chkMinimal').checked = !!next.config.minimalMode;
+
+        document.getElementById('chkEnabled').checked = !!next.config.enabled;
+        document.getElementById('chkSound').checked = !!next.config.soundEnabled;
+        document.getElementById('rngVolume').value = String(next.config.soundVolume);
+        document.getElementById('volLabel').textContent = String(next.config.soundVolume);
+        document.getElementById('chkFrustration').checked = !!next.config.allowFrustration;
+        document.getElementById('numThreshold').value = String(next.config.eventsBeforeFrustration);
+        document.getElementById('numProb').value = String(next.config.probabilityOfFrustration);
+        document.getElementById('chkOnlyCustom').checked = !!next.config.onlyCustomAssets;
+        document.getElementById('chkSuggestive').checked = !!next.config.allowSuggestive;
+
+        document.getElementById('pluginDirPath').textContent = next.pluginDir
+          ? 'Drop categorized subfolders into: ' + next.pluginDir + '/custom/'
+          : 'Plugin directory unavailable.';
+        renderCustomList(next.customAssets);
+
+        document.getElementById('chkHookEnabled').checked = !!next.config.hookEnabled;
+        document.getElementById('chkHookWorkspace').checked = !!next.config.hookMatchWorkspace;
+        document.getElementById('numHookCooldown').value = String(next.config.hookCooldownSeconds ?? 5);
+        document.getElementById('hookPathsInfo').textContent = next.hookScriptPath
+          ? 'Script: ' + next.hookScriptPath + '\nInbox:  ' + next.hookFilePath
+          : 'Hook paths unavailable.';
+        renderHookWhitelists(next.config);
+        renderHookSnippet();
+
+        const img = document.getElementById('previewImg');
+        const txt = document.getElementById('previewText');
+        if (next.lastMeme && next.lastMeme.imageDataUrl) {
+          img.src = next.lastMeme.imageDataUrl;
+          img.style.display = 'block';
+          const who =
+            next.lastMeme.characters && next.lastMeme.characters.length > 0
+              ? next.lastMeme.characters.join(', ')
+              : next.lastMeme.alt;
+          const anime =
+            next.lastMeme.anime && next.lastMeme.anime.length > 0
+              ? ' • ' + next.lastMeme.anime.join(', ')
+              : '';
+          txt.textContent = who + anime + ' • ' + next.lastMeme.categoryLabel;
+        } else {
+          img.style.display = 'none';
+          txt.textContent = 'Trigger a meme to preview it here.';
+        }
+      }
+
+      openidea.onMessage((raw) => {
+        try {
+          const msg = JSON.parse(raw);
+          if (msg.type === 'state') {
+            applyState(msg);
+          }
+        } catch (_) {}
+      });
+
+      document.getElementById('btnRandom').addEventListener('click', () => post({ type: 'randomMeme' }));
+      document.getElementById('btnPrev').addEventListener('click', () => post({ type: 'previousMeme' }));
+      document.getElementById('btnClear').addEventListener('click', () => post({ type: 'clearMeme' }));
+      document.getElementById('btnRelax').addEventListener('click', () => post({ type: 'relaxMiku' }));
+      document.getElementById('btnSync').addEventListener('click', () => post({ type: 'syncAssets' }));
+      document.getElementById('btnRescan').addEventListener('click', () => post({ type: 'rescanCustom' }));
+      document.getElementById('btnClose').addEventListener('click', () => {
+        if (openidea.dialog && openidea.dialog.close) openidea.dialog.close();
+      });
+
+      document.getElementById('btnTestMain').addEventListener('click', () => {
+        post({ type: 'testMeme', anchor: state?.config?.position });
+      });
+      document.getElementById('btnTestIdle').addEventListener('click', () => {
+        post({ type: 'testMeme', category: 17, anchor: state?.config?.idlePosition });
+      });
+
+      document.getElementById('btnImport').addEventListener('click', async () => {
+        try {
+          const file = await openidea.openFile({
+            filters: [{ name: 'Images & GIFs', extensions: ['gif', 'webp', 'png', 'jpg', 'jpeg'] }],
+          });
+          if (!file || !file.data) return;
+          const bytes = new Uint8Array(file.data);
+          post({
+            type: 'importCustom',
+            fileName: file.name || 'custom.gif',
+            dataBase64: toBase64(bytes),
+            category: Number(document.getElementById('selImportCat').value),
+            isSuggestive: document.getElementById('chkImportSuggestive').checked,
+          });
+        } catch (_) {}
+      });
+
+      function bindSetting(id, key, extract) {
+        document.getElementById(id).addEventListener('change', (e) => {
+          post({ type: 'updateSetting', key, value: extract(e.target) });
+        });
+      }
+
+      bindSetting('selDismissal', 'dismissalMode', (el) => el.value);
+      bindSetting('numTimed', 'timedDurationSeconds', (el) => Number(el.value));
+      bindSetting('numGrace', 'invulnerabilityDurationSeconds', (el) => Number(el.value));
+      bindSetting('chkCap', 'capDimensions', (el) => el.checked);
+      bindSetting('numMaxW', 'maxWidth', (el) => Number(el.value));
+      bindSetting('numMaxH', 'maxHeight', (el) => Number(el.value));
+      bindSetting('chkInfo', 'infoOnClick', (el) => el.checked);
+      bindSetting('chkDiscreet', 'discreetMode', (el) => el.checked);
+      bindSetting('chkMinimal', 'minimalMode', (el) => el.checked);
+      bindSetting('chkEnabled', 'enabled', (el) => el.checked);
+      bindSetting('chkSound', 'soundEnabled', (el) => el.checked);
+      bindSetting('rngVolume', 'soundVolume', (el) => Number(el.value));
+      bindSetting('chkFrustration', 'allowFrustration', (el) => el.checked);
+      bindSetting('numThreshold', 'eventsBeforeFrustration', (el) => Number(el.value));
+      bindSetting('numProb', 'probabilityOfFrustration', (el) => Number(el.value));
+      bindSetting('chkOnlyCustom', 'onlyCustomAssets', (el) => el.checked);
+      bindSetting('chkSuggestive', 'allowSuggestive', (el) => el.checked);
+      bindSetting('chkHookEnabled', 'hookEnabled', (el) => el.checked);
+      bindSetting('chkHookWorkspace', 'hookMatchWorkspace', (el) => el.checked);
+      bindSetting('numHookCooldown', 'hookCooldownSeconds', (el) => Number(el.value));
+
+      document.getElementById('btnTestHook').addEventListener('click', () => post({ type: 'testHook' }));
+
+      document.getElementById('btnAddEvent').addEventListener('click', () => {
+        const input = document.getElementById('txtCustomEvent');
+        const val = input.value.trim();
+        if (!val || !state) return;
+        const cur = Array.isArray(state.config.hookEventWhitelist) ? state.config.hookEventWhitelist : [];
+        if (!cur.some((e) => String(e).toLowerCase() === val.toLowerCase())) {
+          post({ type: 'updateSetting', key: 'hookEventWhitelist', value: [...cur, val] });
+        }
+        input.value = '';
+      });
+
+      document.getElementById('btnAddTestCmd').addEventListener('click', () => {
+        const input = document.getElementById('txtTestCmd');
+        const val = input.value.trim();
+        if (!val || !state) return;
+        const cur = Array.isArray(state.config.hookCommandWhitelist) ? state.config.hookCommandWhitelist : [];
+        if (!cur.some((c) => String(c).toLowerCase() === val.toLowerCase())) {
+          post({ type: 'updateSetting', key: 'hookCommandWhitelist', value: [...cur, val] });
+        }
+        input.value = '';
+      });
+
+      document.querySelectorAll('button[data-hook-tab]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeHookTab = btn.getAttribute('data-hook-tab') || 'agy';
+          document.querySelectorAll('button[data-hook-tab]').forEach((b) => {
+            b.classList.toggle('active', b === btn);
+          });
+          renderHookSnippet();
+        });
+      });
+
+      document.getElementById('btnCopySnippet').addEventListener('click', async () => {
+        const el = document.getElementById('hookSnippet');
+        const text = el.textContent || '';
+        const btn = document.getElementById('btnCopySnippet');
+        try {
+          await navigator.clipboard.writeText(text);
+          btn.textContent = 'Copied!';
+          setTimeout(() => { btn.textContent = 'Copy Snippet'; }, 1500);
+        } catch (_) {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          const sel = window.getSelection();
+          sel.removeAllRanges();
+          sel.addRange(range);
+          document.execCommand('copy');
+          btn.textContent = 'Copied!';
+          setTimeout(() => { btn.textContent = 'Copy Snippet'; }, 1500);
+        }
+      });
+
+      document.getElementById('rngVolume').addEventListener('input', (e) => {
+        document.getElementById('volLabel').textContent = e.target.value;
+      });
+
+      document.querySelectorAll('button[data-cat]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          post({ type: 'testMeme', category: Number(btn.getAttribute('data-cat')) });
+        });
+      });
+
+      post({ type: 'ready' });
+    })();
+  </script>
+</body>
+</html>

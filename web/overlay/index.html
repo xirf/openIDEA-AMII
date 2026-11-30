@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AMII Overlay</title>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: transparent;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    .stage {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 6px;
+      box-sizing: border-box;
+    }
+
+    .meme-card {
+      position: relative;
+      display: inline-flex;
+      border-radius: 10px;
+      overflow: hidden;
+      cursor: pointer;
+      opacity: 0;
+      transform: scale(0.92);
+      transition: opacity 210ms ease, transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
+      background: transparent;
+    }
+
+    .meme-card.visible {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    .meme-card.hiding {
+      opacity: 0;
+      transform: scale(0.94);
+    }
+
+    .meme-card.pinned {
+      outline: 2px solid color-mix(in srgb, var(--openidea-accent, #ff76bc) 85%, #ff76bc);
+      outline-offset: 2px;
+    }
+
+    .meme-img {
+      display: block;
+      border-radius: 10px;
+      object-fit: contain;
+    }
+
+    .meme-badge {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      padding: 6px 10px;
+      background: linear-gradient(transparent, rgba(12, 12, 18, 0.9));
+      color: #f4f4f8;
+      font-family: var(--openidea-font-ui, system-ui, -apple-system, sans-serif);
+      font-size: 11px;
+      line-height: 1.35;
+      opacity: 0;
+      transition: opacity 150ms ease;
+      pointer-events: none;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+    }
+
+    .meme-card:hover .meme-badge,
+    .meme-card.show-info .meme-badge {
+      opacity: 1;
+    }
+
+    .badge-title {
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .badge-sub {
+      opacity: 0.85;
+      font-size: 10px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+  </style>
+</head>
+<body>
+  <div id="stage" class="stage"></div>
+  <script>
+    (function () {
+      const stage = document.getElementById('stage');
+      let active = null;
+      let audioCtx = null;
+      let activeAudio = null;
+
+      function stopAudio() {
+        if (activeAudio) {
+          try {
+            activeAudio.stop();
+          } catch (_) {}
+          try {
+            activeAudio.disconnect();
+          } catch (_) {}
+          activeAudio = null;
+        }
+      }
+
+      async function playAudio(base64, volumePercent) {
+        stopAudio();
+        const vol = Math.max(0, Math.min(1, Number(volumePercent || 0) / 100));
+        if (!base64 || vol <= 0) return;
+
+        try {
+          if (!audioCtx) {
+            const Ctor = window.AudioContext || window.webkitAudioContext;
+            if (!Ctor) return;
+            audioCtx = new Ctor();
+          }
+          if (audioCtx.state === 'suspended') {
+            await audioCtx.resume();
+          }
+          const bin = atob(base64);
+          const bytes = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) {
+            bytes[i] = bin.charCodeAt(i);
+          }
+          const buf = await audioCtx.decodeAudioData(bytes.buffer.slice(0));
+          const source = audioCtx.createBufferSource();
+          const gain = audioCtx.createGain();
+          gain.gain.value = vol;
+          source.buffer = buf;
+          source.connect(gain);
+          gain.connect(audioCtx.destination);
+          source.start(0);
+          activeAudio = source;
+          source.onended = () => {
+            if (activeAudio === source) activeAudio = null;
+          };
+        } catch (_) {}
+      }
+
+      function computeSize(img, msg) {
+        const natW = img.naturalWidth || 260;
+        const natH = img.naturalHeight || 200;
+        let w = natW;
+        let h = natH;
+
+        if (msg.capDimensions) {
+          const maxW = msg.maxWidth > 0 ? msg.maxWidth : 800;
+          const maxH = msg.maxHeight > 0 ? msg.maxHeight : 800;
+          const scaleW = w > maxW ? maxW / w : 1;
+          const scaleH = h > maxH ? maxH / h : 1;
+          const scale = Math.min(scaleW, scaleH);
+          if (scale < 1) {
+            w = Math.round(w * scale);
+            h = Math.round(h * scale);
+          }
+        }
+
+        // OpenIDEA overlay dimensions are clamped to 40..800 px (plus 12 px shadow padding)
+        const maxInner = 788;
+        if (w > maxInner || h > maxInner) {
+          const s = Math.min(maxInner / w, maxInner / h);
+          w = Math.round(w * s);
+          h = Math.round(h * s);
+        }
+
+        const imgW = Math.max(28, w);
+        const imgH = Math.max(28, h);
+        const frameW = Math.min(800, Math.max(40, imgW + 12));
+        const frameH = Math.min(800, Math.max(40, imgH + 12));
+        return { imgW, imgH, frameW, frameH };
+      }
+
+      function dismissActive(reason, immediate) {
+        if (!active || active.dismissing) return;
+        const current = active;
+        current.dismissing = true;
+
+        if (current.timer !== null) {
+          clearTimeout(current.timer);
+          current.timer = null;
+        }
+        stopAudio();
+
+        const finish = () => {
+          current.card.remove();
+          if (active === current) active = null;
+          openidea.postMessage(JSON.stringify({ type: 'dismissed', memeId: current.memeId, reason }));
+        };
+
+        if (immediate) {
+          finish();
+          return;
+        }
+
+        current.card.classList.remove('visible');
+        current.card.classList.add('hiding');
+        setTimeout(finish, 220);
+      }
+
+      async function showMeme(msg) {
+        if (!msg || !msg.memeId || !msg.imageDataUrl) return;
+        if (active && active.memeId === msg.memeId) return;
+
+        if (active) {
+          const prev = active;
+          if (prev.timer !== null) clearTimeout(prev.timer);
+          stopAudio();
+          prev.card.remove();
+          active = null;
+        }
+
+        const card = document.createElement('div');
+        card.className = 'meme-card';
+
+        const img = document.createElement('img');
+        img.className = 'meme-img';
+        img.alt = msg.alt || 'AMII Meme';
+        img.draggable = false;
+        card.appendChild(img);
+
+        if (msg.infoOnClick) {
+          const badge = document.createElement('div');
+          badge.className = 'meme-badge';
+
+          const title = document.createElement('div');
+          title.className = 'badge-title';
+          title.textContent =
+            Array.isArray(msg.characters) && msg.characters.length > 0
+              ? msg.characters.join(', ')
+              : msg.alt || 'MIKU';
+
+          const sub = document.createElement('div');
+          sub.className = 'badge-sub';
+          const parts = [];
+          if (Array.isArray(msg.anime) && msg.anime.length > 0) {
+            parts.push(msg.anime.join(', '));
+          }
+          if (msg.categoryLabel) parts.push(msg.categoryLabel);
+          parts.push('Left-click: pin • Right-click: dismiss');
+          sub.textContent = parts.join(' • ');
+
+          badge.appendChild(title);
+          badge.appendChild(sub);
+          card.appendChild(badge);
+        }
+
+        const state = {
+          memeId: msg.memeId,
+          card,
+          mode: msg.dismissalMode || 'timed',
+          invulnerableUntil: Date.now() + Math.max(0, Number(msg.invulnerabilityMs || 0)),
+          timer: null,
+          dismissing: false,
+        };
+
+        card.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          if (state.mode === 'timed') {
+            if (state.timer !== null) {
+              clearTimeout(state.timer);
+              state.timer = null;
+            }
+            state.mode = 'focus-loss';
+            state.invulnerableUntil = Date.now() + 400;
+            card.classList.add('pinned', 'show-info');
+            openidea.postMessage(JSON.stringify({ type: 'pinned', memeId: state.memeId }));
+          } else {
+            card.classList.toggle('show-info');
+          }
+        });
+
+        card.addEventListener('contextmenu', (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          dismissActive('manual', false);
+        });
+
+        img.addEventListener('load', async () => {
+          if (active !== state || state.dismissing) return;
+          const sz = computeSize(img, msg);
+          img.style.width = sz.imgW + 'px';
+          img.style.height = sz.imgH + 'px';
+          try {
+            await openidea.overlay.place({
+              anchor: msg.anchor || 'top-right',
+              width: sz.frameW,
+              height: sz.frameH,
+            });
+          } catch (_) {}
+          requestAnimationFrame(() => {
+            card.classList.add('visible');
+          });
+        });
+
+        img.addEventListener('error', () => {
+          if (active === state) {
+            dismissActive('error', true);
+          }
+        });
+
+        stage.replaceChildren(card);
+
+        if (state.mode === 'timed') {
+          const duration = Math.max(1000, Number(msg.timedDurationMs || 4000));
+          state.timer = setTimeout(() => dismissActive('timed', false), duration);
+        }
+
+        active = state;
+        img.src = msg.imageDataUrl;
+
+        if (msg.audioBase64) {
+          void playAudio(msg.audioBase64, msg.volume);
+        }
+      }
+
+      openidea.onMessage((raw) => {
+        try {
+          const msg = JSON.parse(raw);
+          if (msg.type === 'show') {
+            void showMeme(msg);
+          } else if (msg.type === 'clear') {
+            dismissActive('manual', false);
+          } else if (msg.type === 'activity') {
+            if (active && active.mode === 'focus-loss' && Date.now() >= active.invulnerableUntil) {
+              dismissActive('focus-loss', false);
+            }
+          }
+        } catch (_) {}
+      });
+
+      openidea.postMessage(JSON.stringify({ type: 'ready' }));
+    })();
+  </script>
+</body>
+</html>

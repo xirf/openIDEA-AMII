@@ -1,0 +1,483 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AMII (MIKU)</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 12px;
+      color: var(--openidea-fg);
+      font-family: var(--openidea-font-ui, system-ui, -apple-system, sans-serif);
+      font-size: var(--openidea-font-size, 12px);
+      background: transparent;
+    }
+
+    .stack {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .card {
+      background: var(--openidea-bg-elevated);
+      border: 1px solid var(--openidea-border);
+      border-radius: 8px;
+      padding: 10px;
+    }
+
+    .section-title {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--openidea-fg-muted);
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .mood-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .mood-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .mood-emoji {
+      font-size: 24px;
+      line-height: 1;
+    }
+
+    .mood-label {
+      font-weight: 600;
+      font-size: 13px;
+      color: var(--openidea-fg-strong);
+    }
+
+    .mood-sub {
+      font-size: 11px;
+      color: var(--openidea-fg-muted);
+    }
+
+    .btn-row {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+    }
+
+    button {
+      border: 1px solid var(--openidea-border);
+      background: var(--openidea-bg-input);
+      color: var(--openidea-fg);
+      border-radius: 6px;
+      padding: 6px 8px;
+      font: inherit;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 120ms ease, border-color 120ms ease;
+    }
+
+    button:hover {
+      background: var(--openidea-bg-hover);
+      border-color: var(--openidea-accent);
+    }
+
+    button.primary {
+      background: var(--openidea-accent);
+      color: var(--openidea-fg-on-accent);
+      border-color: var(--openidea-accent);
+      font-weight: 600;
+    }
+
+    button.primary:hover {
+      filter: brightness(1.08);
+    }
+
+    button.sm {
+      padding: 4px 8px;
+      font-size: 11px;
+    }
+
+    .full-btn {
+      width: 100%;
+      margin-top: 6px;
+    }
+
+    .preview-wrap {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .preview-wrap.has-img {
+      display: flex;
+    }
+
+    .preview-img {
+      max-width: 100%;
+      max-height: 150px;
+      border-radius: 8px;
+      object-fit: contain;
+      background: rgba(0, 0, 0, 0.16);
+    }
+
+    .preview-caption {
+      font-size: 11px;
+      color: var(--openidea-fg-muted);
+      text-align: center;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 4px;
+    }
+
+    .tab-btn {
+      flex: 1;
+      padding: 4px 6px;
+      font-size: 11px;
+    }
+
+    .tab-btn.active {
+      background: var(--openidea-accent);
+      color: var(--openidea-fg-on-accent);
+      border-color: var(--openidea-accent);
+    }
+
+    .pos-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 5px;
+      margin-top: 8px;
+      padding: 8px;
+      border-radius: 8px;
+      border: 1px dashed var(--openidea-border);
+      background: var(--openidea-bg);
+    }
+
+    .pos-cell {
+      height: 28px;
+      font-size: 11px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .pos-cell.active {
+      background: var(--openidea-accent);
+      color: var(--openidea-fg-on-accent);
+      border-color: var(--openidea-accent);
+      font-weight: 700;
+    }
+
+    .toggle-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      cursor: pointer;
+    }
+
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 2px;
+    }
+
+    .slider-row input[type="range"] {
+      flex: 1;
+      accent-color: var(--openidea-accent);
+    }
+
+    .cat-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+
+    .cat-pill {
+      padding: 4px 8px;
+      font-size: 11px;
+      border-radius: 999px;
+    }
+
+    .footer {
+      font-size: 11px;
+      color: var(--openidea-fg-muted);
+      text-align: center;
+      padding-top: 2px;
+    }
+  </style>
+</head>
+<body>
+  <div class="stack">
+    <div class="card">
+      <div class="mood-row">
+        <div class="mood-left">
+          <span id="moodEmoji" class="mood-emoji">😌</span>
+          <div>
+            <div id="moodLabel" class="mood-label">Calm</div>
+            <div id="moodCounters" class="mood-sub">0 positive • 0 negative</div>
+          </div>
+        </div>
+        <button id="btnRelax" class="sm" type="button">Relax</button>
+      </div>
+    </div>
+
+    <div id="previewCard" class="card preview-wrap">
+      <div class="section-title" style="width:100%;margin-bottom:4px;"><span>Last Meme</span></div>
+      <img id="previewImg" class="preview-img" alt="Last AMII Meme" />
+      <div id="previewCaption" class="preview-caption"></div>
+    </div>
+
+    <div class="card">
+      <div class="section-title"><span>Quick Actions</span></div>
+      <div class="btn-row">
+        <button id="btnRandom" class="primary" type="button">Random Meme</button>
+        <button id="btnPrev" type="button">Previous</button>
+        <button id="btnClear" type="button">Clear</button>
+        <button id="btnSync" type="button">Sync Catalog</button>
+      </div>
+      <button id="btnDashboard" class="full-btn" type="button">Open Full Control Center</button>
+    </div>
+
+    <div class="card">
+      <div class="section-title">
+        <span>Screen Position</span>
+        <button id="btnTestPos" class="sm" type="button">Test</button>
+      </div>
+      <div class="tabs">
+        <button id="tabMain" class="tab-btn active" type="button">Main Meme</button>
+        <button id="tabIdle" class="tab-btn" type="button">Idle Meme</button>
+      </div>
+      <div id="posGrid" class="pos-grid"></div>
+    </div>
+
+    <div class="card">
+      <div class="section-title"><span>Quick Toggles</span></div>
+      <div class="toggle-list">
+        <label class="toggle-row">
+          <span>Enable AMII Reactions</span>
+          <input id="chkEnabled" type="checkbox" />
+        </label>
+        <label class="toggle-row">
+          <span>Sound Effects</span>
+          <input id="chkSound" type="checkbox" />
+        </label>
+        <div class="slider-row">
+          <span style="color:var(--openidea-fg-muted);font-size:11px;">Vol</span>
+          <input id="rngVolume" type="range" min="0" max="100" step="5" />
+          <span id="volLabel" style="min-width:26px;text-align:right;font-size:11px;">65</span>
+        </div>
+        <label class="toggle-row">
+          <span>Discreet Mode (Mute Popups)</span>
+          <input id="chkDiscreet" type="checkbox" />
+        </label>
+        <label class="toggle-row">
+          <span>Minimal Mode (Notifications)</span>
+          <input id="chkMinimal" type="checkbox" />
+        </label>
+        <label class="toggle-row">
+          <span>Allow Suggestive Content</span>
+          <input id="chkSuggestive" type="checkbox" />
+        </label>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="section-title"><span>Preview Category</span></div>
+      <div id="catGrid" class="cat-grid">
+        <button class="cat-pill" type="button" data-cat="8">👋 Welcome</button>
+        <button class="cat-pill" type="button" data-cat="3">🎉 Celebrate</button>
+        <button class="cat-pill" type="button" data-cat="4">😊 Happy</button>
+        <button class="cat-pill" type="button" data-cat="5">😏 Smug</button>
+        <button class="cat-pill" type="button" data-cat="12">😱 Shocked</button>
+        <button class="cat-pill" type="button" data-cat="18">😤 Pouting</button>
+        <button class="cat-pill" type="button" data-cat="13">😞 Disappointed</button>
+        <button class="cat-pill" type="button" data-cat="1">😠 Frustrated</button>
+        <button class="cat-pill" type="button" data-cat="2">🤬 Enraged</button>
+        <button class="cat-pill" type="button" data-cat="17">⏳ Waiting</button>
+        <button class="cat-pill" type="button" data-cat="15">🥱 Bored</button>
+        <button class="cat-pill" type="button" data-cat="16">😴 Tired</button>
+        <button class="cat-pill" type="button" data-cat="14">🚨 Alert</button>
+      </div>
+    </div>
+
+    <div id="statsFooter" class="footer">Loading catalog...</div>
+  </div>
+
+  <script>
+    (function () {
+      const ANCHORS = [
+        ['top-left', '↖'],
+        ['top-center', '↑'],
+        ['top-right', '↗'],
+        ['middle-left', '←'],
+        ['center', '•'],
+        ['middle-right', '→'],
+        ['bottom-left', '↙'],
+        ['bottom-center', '↓'],
+        ['bottom-right', '↘'],
+      ];
+
+      let state = null;
+      let gridMode = 'main';
+
+      function post(msg) {
+        openidea.postMessage(JSON.stringify(msg));
+      }
+
+      function renderGrid() {
+        const grid = document.getElementById('posGrid');
+        grid.innerHTML = '';
+        const current = state
+          ? gridMode === 'main'
+            ? state.config.position
+            : state.config.idlePosition
+          : 'top-right';
+
+        for (const [anchor, glyph] of ANCHORS) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'pos-cell' + (anchor === current ? ' active' : '');
+          btn.title = anchor;
+          btn.textContent = glyph;
+          btn.addEventListener('click', () => {
+            post({
+              type: gridMode === 'main' ? 'setPosition' : 'setIdlePosition',
+              anchor,
+            });
+          });
+          grid.appendChild(btn);
+        }
+      }
+
+      function applyState(next) {
+        state = next;
+        document.getElementById('moodEmoji').textContent = next.mood.emoji;
+        document.getElementById('moodLabel').textContent = 'MIKU: ' + next.mood.label;
+        document.getElementById('moodCounters').textContent =
+          next.mood.positiveCount + ' positive • ' + next.mood.negativeCount + ' negative';
+
+        document.getElementById('chkEnabled').checked = !!next.config.enabled;
+        document.getElementById('chkSound').checked = !!next.config.soundEnabled;
+        document.getElementById('rngVolume').value = String(next.config.soundVolume);
+        document.getElementById('volLabel').textContent = String(next.config.soundVolume);
+        document.getElementById('chkDiscreet').checked = !!next.config.discreetMode;
+        document.getElementById('chkMinimal').checked = !!next.config.minimalMode;
+        document.getElementById('chkSuggestive').checked = !!next.config.allowSuggestive;
+
+        document.getElementById('statsFooter').textContent =
+          next.stats.visuals +
+          ' visuals • ' +
+          next.stats.audibles +
+          ' sounds • ' +
+          next.stats.custom +
+          ' custom';
+
+        const previewCard = document.getElementById('previewCard');
+        const previewImg = document.getElementById('previewImg');
+        const previewCaption = document.getElementById('previewCaption');
+        if (next.lastMeme && next.lastMeme.imageDataUrl) {
+          previewImg.src = next.lastMeme.imageDataUrl;
+          const who =
+            next.lastMeme.characters && next.lastMeme.characters.length > 0
+              ? next.lastMeme.characters.join(', ')
+              : next.lastMeme.alt;
+          previewCaption.textContent = who + ' • ' + next.lastMeme.categoryLabel;
+          previewCard.classList.add('has-img');
+        } else {
+          previewCard.classList.remove('has-img');
+        }
+
+        renderGrid();
+      }
+
+      openidea.onMessage((raw) => {
+        try {
+          const msg = JSON.parse(raw);
+          if (msg.type === 'state') {
+            applyState(msg);
+          }
+        } catch (_) {}
+      });
+
+      document.getElementById('tabMain').addEventListener('click', () => {
+        gridMode = 'main';
+        document.getElementById('tabMain').classList.add('active');
+        document.getElementById('tabIdle').classList.remove('active');
+        renderGrid();
+      });
+
+      document.getElementById('tabIdle').addEventListener('click', () => {
+        gridMode = 'idle';
+        document.getElementById('tabIdle').classList.add('active');
+        document.getElementById('tabMain').classList.remove('active');
+        renderGrid();
+      });
+
+      document.getElementById('btnTestPos').addEventListener('click', () => {
+        if (!state) return;
+        const anchor = gridMode === 'main' ? state.config.position : state.config.idlePosition;
+        const category = gridMode === 'idle' ? 17 : undefined;
+        post({ type: 'testMeme', anchor, category });
+      });
+
+      document.getElementById('btnRandom').addEventListener('click', () => post({ type: 'randomMeme' }));
+      document.getElementById('btnPrev').addEventListener('click', () => post({ type: 'previousMeme' }));
+      document.getElementById('btnClear').addEventListener('click', () => post({ type: 'clearMeme' }));
+      document.getElementById('btnRelax').addEventListener('click', () => post({ type: 'relaxMiku' }));
+      document.getElementById('btnSync').addEventListener('click', () => post({ type: 'syncAssets' }));
+      document.getElementById('btnDashboard').addEventListener('click', () => post({ type: 'openDashboard' }));
+
+      function bindToggle(id, key) {
+        document.getElementById(id).addEventListener('change', (e) => {
+          post({ type: 'updateSetting', key, value: e.target.checked });
+        });
+      }
+
+      bindToggle('chkEnabled', 'enabled');
+      bindToggle('chkSound', 'soundEnabled');
+      bindToggle('chkDiscreet', 'discreetMode');
+      bindToggle('chkMinimal', 'minimalMode');
+      bindToggle('chkSuggestive', 'allowSuggestive');
+
+      const rngVol = document.getElementById('rngVolume');
+      rngVol.addEventListener('input', (e) => {
+        document.getElementById('volLabel').textContent = e.target.value;
+      });
+      rngVol.addEventListener('change', (e) => {
+        post({ type: 'updateSetting', key: 'soundVolume', value: Number(e.target.value) });
+      });
+
+      document.querySelectorAll('button[data-cat]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          post({ type: 'testMeme', category: Number(btn.getAttribute('data-cat')) });
+        });
+      });
+
+      renderGrid();
+      post({ type: 'ready' });
+    })();
+  </script>
+</body>
+</html>

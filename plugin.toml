@@ -1,0 +1,168 @@
+id = "xirf.amii"
+name = "AMII — Anime Meme IDE Integration"
+version = "0.1.0"
+description = "Port of AMII (Anime Meme IDE Integration) with the MIKU personality engine, native 9-anchor floating anime overlays, Web Audio sound effects, and custom asset support."
+authors = ["xirf", "Unthrottled (original AMII)"]
+homepage = "https://github.com/xirf/openIDEA-AMII"
+license = "MIT"
+change-notes = "0.1.0 — Initial OpenIDEA port of AMII using API 1.18 native overlays, sidebar control view, Control Center dialog, MIKU personality engine, Web Audio sound effects, and custom asset support."
+categories = ["tools"]
+icon = "icons/icon.svg"
+icon-dark = "icons/icon_dark.svg"
+engines.openidea = "^1.18"
+wasm = "dist/plugin.wasm"
+activation = [
+  "on-startup-finished",
+  "on-schedule:60",
+  "on-event:problems-changed",
+  "on-event:vcs-changed",
+  "on-event:file-saved",
+  "on-event:file-opened",
+  "on-event:editor-focused",
+  "on-event:caret-moved",
+  "on-event:action-performed",
+  "on-event:settings-changed",
+  "on-event:watched-files-changed",
+  "on-view:sidebar",
+  "on-view:dashboard",
+  "on-view:stage",
+  "on-command:*",
+]
+
+[capabilities]
+required = [
+  "storage",
+  "events",
+  "project.read",
+  "net:amii.api.unthrottled.io",
+  "net:amii.assets.unthrottled.io",
+]
+optional = ["events.input"]
+
+[contributes.settings]
+schema = "settings.schema.json"
+
+[[contributes.overlays]]
+id = "stage"
+web = "web/overlay/index.html"
+width = 320
+height = 240
+anchor = "top-right"
+when = "plugin.xirf.amii.showing"
+interactive = true
+
+[[contributes.views]]
+id = "sidebar"
+title = "AMII (MIKU)"
+icon = "icons/amii-toolwindow.svg"
+location = "right"
+web = "web/sidebar/index.html"
+
+[[contributes.dialogs]]
+id = "dashboard"
+title = "AMII — MIKU Control Center"
+web = "web/dashboard/index.html"
+width = 860
+height = 620
+
+[[contributes.statusBar]]
+id = "mood"
+text = "😌 MIKU: Calm"
+tooltip = "AMII — Click for quick actions"
+command = "open-sidebar"
+align = "right"
+priority = 180
+
+[[contributes.commands]]
+id = "open-sidebar"
+title = "AMII: Open MIKU Control Sidebar"
+category = "AMII"
+
+[[contributes.commands]]
+id = "open-dashboard"
+title = "AMII: Open Control Center & Position Grid"
+category = "AMII"
+
+[[contributes.commands]]
+id = "show-random"
+title = "AMII: Show Random Ani-Meme"
+category = "AMII"
+
+[[contributes.commands]]
+id = "show-previous"
+title = "AMII: Show Previous Meme"
+category = "AMII"
+
+[[contributes.commands]]
+id = "clear-memes"
+title = "AMII: Clear Active Meme"
+category = "AMII"
+
+[[contributes.commands]]
+id = "relax-miku"
+title = "AMII: Relax MIKU (Reset Mood)"
+category = "AMII"
+
+[[contributes.commands]]
+id = "toggle-discreet"
+title = "AMII: Toggle Discreet Mode"
+category = "AMII"
+
+[[contributes.commands]]
+id = "toggle-minimal"
+title = "AMII: Toggle Minimal Mode"
+category = "AMII"
+
+[[contributes.commands]]
+id = "toggle-suggestive"
+title = "AMII: Toggle Suggestive Content"
+category = "AMII"
+
+[[contributes.commands]]
+id = "sync-assets"
+title = "AMII: Synchronize Asset Catalog"
+category = "AMII"
+
+[[contributes.commands]]
+id = "rescan-custom"
+title = "AMII: Rescan Custom Assets"
+category = "AMII"
+
+[[contributes.commands]]
+id = "preview-category"
+title = "AMII: Preview Meme Category"
+category = "AMII"
+
+[[contributes.commands]]
+id = "test-hook"
+title = "AMII: Test AI Hook Celebration"
+category = "AMII"
+
+[[contributes.commands]]
+id = "about"
+title = "AMII: About & Credits"
+category = "AMII"
+
+[[contributes.menus]]
+menu = "tools"
+command = "open-sidebar"
+
+[[contributes.menus]]
+menu = "tools"
+command = "open-dashboard"
+
+[[contributes.menus]]
+menu = "tools"
+command = "show-random"
+
+[[contributes.menus]]
+menu = "tools"
+command = "clear-memes"
+
+[[contributes.menus]]
+menu = "tools"
+command = "relax-miku"
+
+[[contributes.menus]]
+menu = "tools"
+command = "toggle-discreet"
