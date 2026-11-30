@@ -33,18 +33,27 @@ fn is_reactable(event_type: UserEventType) -> bool {
 }
 
 fn pick_weighted<T: Copy>(items: &[(T, f64)], rng: &mut Rng) -> T {
-    let total: f64 = items.iter().map(|(_, w)| w.max(0.0)).sum();
+    let total: f64 = items
+        .iter()
+        .filter(|(_, w)| *w > 0.0)
+        .map(|(_, w)| *w)
+        .sum();
     if total <= 0.0 {
         return items[0].0;
     }
     let mut roll = rng.next_f64() * total;
+    let mut last_positive = None;
     for &(value, weight) in items {
-        roll -= weight.max(0.0);
+        if !(weight > 0.0) {
+            continue;
+        }
+        last_positive = Some(value);
+        roll -= weight;
         if roll <= 0.0 {
             return value;
         }
     }
-    items[items.len() - 1].0
+    last_positive.unwrap_or(items[0].0)
 }
 
 fn pick_emotion(
@@ -78,13 +87,21 @@ pub fn cool_down(state: &mut EmotionalState, settings: &Settings, rng: &mut Rng)
         return false;
     }
     let next_neg = state.observed_negative_events.saturating_sub(1);
-    let next_mood = if next_neg == 0 {
-        Mood::Calm
-    } else {
-        pick_negative_mood(next_neg, state, settings, rng)
-    };
     state.observed_negative_events = next_neg;
-    state.mood = next_mood;
+    if matches!(
+        state.mood,
+        Mood::Shocked
+            | Mood::MildlyDisappointed
+            | Mood::Disappointed
+            | Mood::Frustrated
+            | Mood::Enraged
+    ) {
+        state.mood = if next_neg == 0 {
+            Mood::Calm
+        } else {
+            pick_negative_mood(next_neg, state, settings, rng)
+        };
+    }
     true
 }
 
@@ -192,7 +209,8 @@ fn process_positive(event: &UserEvent, state: &mut EmotionalState, rng: &mut Rng
 
     let prev_was_negative = state
         .previous_events
-        .first()
+        .iter()
+        .find(|e| is_reactable(e.event_type))
         .is_some_and(|e| e.category == UserEventCategory::Negative);
 
     let mood = if matches!(state.mood, Mood::Frustrated | Mood::Enraged) {
@@ -379,5 +397,86 @@ mod tests {
         assert!(cool_down(&mut state, &settings, &mut rng));
         assert_eq!(state.mood, Mood::Calm);
         assert!(!cool_down(&mut state, &settings, &mut rng));
+    }
+
+    #[test]
+    fn cool_down_preserves_positive_and_neutral_moods() {
+        let settings = Settings::default();
+        let mut rng = Rng::seeded(9);
+
+        for mood in [Mood::Relieved, Mood::Happy, Mood::Smug, Mood::Calm] {
+            let mut state = EmotionalState {
+                mood,
+                observed_negative_events: 2,
+                ..Default::default()
+            };
+            assert!(cool_down(&mut state, &settings, &mut rng));
+            assert_eq!(state.observed_negative_events, 1);
+            assert_eq!(state.mood, mood);
+
+            assert!(cool_down(&mut state, &settings, &mut rng));
+            assert_eq!(state.observed_negative_events, 0);
+            assert_eq!(state.mood, mood);
+        }
+
+        let mut neg_state = EmotionalState {
+            mood: Mood::Frustrated,
+            observed_negative_events: 2,
+            ..Default::default()
+        };
+        assert!(cool_down(&mut neg_state, &settings, &mut rng));
+        assert_eq!(neg_state.observed_negative_events, 1);
+        assert!(matches!(
+            neg_state.mood,
+            Mood::Shocked | Mood::MildlyDisappointed | Mood::Disappointed
+        ));
+    }
+
+    #[test]
+    fn positive_after_idle_and_return_still_reaches_smug() {
+        let settings = Settings::default();
+        let mut saw_smug = false;
+        for seed in 1..=64 {
+            let mut state = EmotionalState::default();
+            let mut rng = Rng::seeded(seed);
+            derive_emotion(&mut state, neg_event(), &settings, &mut rng);
+            derive_emotion(
+                &mut state,
+                UserEvent {
+                    event_type: UserEventType::Idle,
+                    category: UserEventCategory::Neutral,
+                    name: "Idle".into(),
+                    detail: None,
+                },
+                &settings,
+                &mut rng,
+            );
+            derive_emotion(
+                &mut state,
+                UserEvent {
+                    event_type: UserEventType::Return,
+                    category: UserEventCategory::Neutral,
+                    name: "Return".into(),
+                    detail: None,
+                },
+                &settings,
+                &mut rng,
+            );
+            derive_emotion(&mut state, pos_event(), &settings, &mut rng);
+            if state.mood == Mood::Smug {
+                saw_smug = true;
+                break;
+            }
+        }
+        assert!(saw_smug);
+    }
+
+    #[test]
+    fn pick_weighted_skips_zero_and_negative_weights() {
+        let mut rng = Rng::seeded(123);
+        let items = [(Mood::Enraged, 0.0), (Mood::Calm, -5.0), (Mood::Happy, 1.0), (Mood::Smug, 0.0)];
+        for _ in 0..100 {
+            assert_eq!(pick_weighted(&items, &mut rng), Mood::Happy);
+        }
     }
 }

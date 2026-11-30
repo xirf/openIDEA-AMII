@@ -105,8 +105,10 @@
       let active = null;
       let audioCtx = null;
       let activeAudio = null;
+      let audioToken = 0;
 
       function stopAudio() {
+        audioToken += 1;
         if (activeAudio) {
           try {
             activeAudio.stop();
@@ -120,6 +122,7 @@
 
       async function playAudio(base64, volumePercent) {
         stopAudio();
+        const token = ++audioToken;
         const vol = Math.max(0, Math.min(1, Number(volumePercent || 0) / 100));
         if (!base64 || vol <= 0) return;
 
@@ -130,7 +133,16 @@
             audioCtx = new Ctor();
           }
           if (audioCtx.state === 'suspended') {
-            await audioCtx.resume();
+            let timerId = null;
+            await Promise.race([
+              audioCtx.resume(),
+              new Promise((resolve) => {
+                timerId = setTimeout(resolve, 500);
+              }),
+            ]).finally(() => {
+              if (timerId !== null) clearTimeout(timerId);
+            });
+            if (token !== audioToken) return;
           }
           const bin = atob(base64);
           const bytes = new Uint8Array(bin.length);
@@ -138,6 +150,7 @@
             bytes[i] = bin.charCodeAt(i);
           }
           const buf = await audioCtx.decodeAudioData(bytes.buffer.slice(0));
+          if (token !== audioToken) return;
           const source = audioCtx.createBufferSource();
           const gain = audioCtx.createGain();
           gain.gain.value = vol;
@@ -302,7 +315,9 @@
               height: sz.frameH,
             });
           } catch (_) {}
+          if (active !== state || state.dismissing) return;
           requestAnimationFrame(() => {
+            if (active !== state || state.dismissing) return;
             card.classList.add('visible');
           });
         });

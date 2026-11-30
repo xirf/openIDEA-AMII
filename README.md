@@ -62,18 +62,37 @@ openidea-plugin pack
 
 ## AI Tool & CLI Hooks (`agy`, `claude`, `codex`, CLI)
 
-AMII automatically writes a helper script (`amii-hook.py`) and watches `hook_event.json` inside its private plugin directory (`fs.plugin-dir`, requiring zero extra permissions). By default, **only passing whitelisted test commands (`test-pass`) trigger a celebration meme**.
+AMII automatically writes zero-dependency helper scripts (`amii-hook.sh` for macOS/Linux POSIX `sh` and `amii-hook.ps1` for Windows PowerShell) and watches `hook_event.json` inside its private plugin directory (`fs.plugin-dir`, requiring zero extra permissions and zero Python/Node/`jq` dependencies). By default, **only passing whitelisted test commands (`test-pass`) trigger a celebration meme**.
 
 Open **AMII: Open Control Center & Position Grid** (`Tools` menu or sidebar) to:
-- View your exact `amii-hook.py` path and copy ready-to-paste snippets for **Antigravity (`agy`)**, **Claude Code (`claude`)**, **OpenAI Codex CLI (`codex`)**, or generic shell commands.
+- View your exact `amii-hook.sh` / `amii-hook.ps1` path and copy ready-to-paste snippets for **Antigravity (`agy`)**, **Claude Code (`claude`)**, **OpenAI Codex CLI (`codex`)**, or generic shell commands.
 - Whitelist additional built-in events (`test-fail`, `agent-stop`, `agent-error`, `agent-cancel`, `agent-waiting`, `session-start`, `command-pass`, `command-fail`) or add **custom event names** (e.g. `deploy`, `lint-pass`).
 - Add custom test command prefixes (e.g. `make test`, `just test`) to `hookCommandWhitelist`.
 
 Example generic CLI usage:
 ```bash
-python3 "<pluginDir>/amii-hook.py" --cmd "cargo test" --exit $?
-python3 "<pluginDir>/amii-hook.py" --event deploy --outcome positive --category smug --title "Shipped!"
+# macOS / Linux (POSIX sh)
+sh "<pluginDir>/amii-hook.sh" --cmd "cargo test" --exit $?
+sh "<pluginDir>/amii-hook.sh" --event deploy --outcome positive --category smug --title "Shipped!"
 ```
+```powershell
+# Windows (PowerShell 5.1+ / pwsh)
+powershell -NoProfile -ExecutionPolicy Bypass -File "<pluginDir>\amii-hook.ps1" --cmd "cargo test" --exit $LASTEXITCODE
+```
+
+---
+
+## Capabilities & Permissions
+
+| Capability | Required | Why |
+| --- | --- | --- |
+| `net:amii.api.unthrottled.io` | yes | Fetches the public AMII visual, audio, character, and anime catalog metadata. |
+| `net:amii.assets.unthrottled.io` | yes | Downloads meme GIF/WebP visuals and audio clips into the plugin's private cache directory (`fs.plugin-dir`). |
+| `storage` | yes | Persists MIKU's mood, recent meme history, interactive setting overrides, and hook event deduplication state. |
+| `events` | yes | Subscribes to IDE lifecycle, diagnostics, VCS, activity, settings, and private `hook_event.json` file-watch events. |
+| `project.read` | yes | Resolves project roots for per-project diagnostic baselines and AI hook workspace matching. |
+| `events.input` | optional | Detects editor activity to dismiss `focus-loss` overlays when you resume working. |
+| `clipboard` | optional | Lets the Control Center "Copy Snippet" button copy AI tool hook snippets. |
 
 ---
 

@@ -160,6 +160,14 @@ pub struct RuntimeOverrides {
 }
 
 impl RuntimeOverrides {
+    pub fn clear(&mut self) {
+        *self = Self::default();
+    }
+
+    pub fn is_empty(&self) -> bool {
+        *self == Self::default()
+    }
+
     /// Clears overrides for any keys explicitly modified in OpenIDEA's Settings dialog.
     pub fn clear_keys(&mut self, keys: &[String]) {
         for key in keys {
@@ -380,7 +388,8 @@ impl Settings {
         self.events_before_frustration = self.events_before_frustration.clamp(1, 50);
         self.probability_of_frustration = self.probability_of_frustration.clamp(0, 100);
         self.diagnostics_cooldown_seconds = self.diagnostics_cooldown_seconds.clamp(1, 300);
-        self.idle_timeout_minutes = self.idle_timeout_minutes.clamp(1, 120);
+        // OpenIDEA reclaims idle WASM sessions after 5 minutes, so clamp below 5 is unreachable.
+        self.idle_timeout_minutes = self.idle_timeout_minutes.clamp(5, 120);
         self.silence_timeout_minutes = self.silence_timeout_minutes.clamp(1, 240);
         self.hook_cooldown_seconds = self.hook_cooldown_seconds.clamp(0, 300);
     }
@@ -411,5 +420,21 @@ mod tests {
         assert_eq!(ov.position, None);
         assert_eq!(ov.discreet_mode, None);
         assert_eq!(ov.max_width, Some(9999));
+        assert!(!ov.is_empty());
+
+        ov.clear();
+        assert!(ov.is_empty());
+    }
+
+    #[test]
+    fn idle_timeout_clamped_to_five_minute_floor() {
+        let mut s = Settings::default();
+        s.idle_timeout_minutes = 1;
+        s.clamp();
+        assert_eq!(s.idle_timeout_minutes, 5);
+
+        s.idle_timeout_minutes = 200;
+        s.clamp();
+        assert_eq!(s.idle_timeout_minutes, 120);
     }
 }

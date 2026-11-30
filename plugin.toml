@@ -23,6 +23,7 @@ activation = [
   "on-event:action-performed",
   "on-event:settings-changed",
   "on-event:watched-files-changed",
+  "on-event:project-closed",
   "on-view:sidebar",
   "on-view:dashboard",
   "on-view:stage",
@@ -37,7 +38,7 @@ required = [
   "net:amii.api.unthrottled.io",
   "net:amii.assets.unthrottled.io",
 ]
-optional = ["events.input"]
+optional = ["events.input", "clipboard"]
 
 [contributes.settings]
 schema = "settings.schema.json"

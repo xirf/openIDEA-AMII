@@ -190,8 +190,9 @@
     "idleTimeoutMinutes": {
       "type": "integer",
       "title": "Idle timeout (minutes)",
-      "description": "Minutes of inactivity (1–120) before MIKU enters idle waiting states.",
+      "description": "Minutes of inactivity (5–120) before MIKU enters idle waiting states (OpenIDEA's 5-minute idle-reclaim floor).",
       "group": "Events",
+      "minimum": 5,
       "default": 5
     },
     "eventSilence": {

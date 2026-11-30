@@ -18,6 +18,7 @@ const CDN_BASE: &str = "https://amii.assets.unthrottled.io";
 const ONE_DAY_SECS: u64 = 24 * 60 * 60;
 const MAX_FETCH_TIMEOUT_MS: u32 = 12_000;
 const MAX_AUDIO_TIMEOUT_MS: u32 = 8_000;
+pub const MAX_CUSTOM_ASSET_BYTES: usize = 5_200_000;
 pub const MAX_PAYLOAD_BUDGET_BYTES: usize = 7_200_000;
 
 const IMAGE_EXTENSIONS: [&str; 5] = [".gif", ".webp", ".png", ".jpg", ".jpeg"];
@@ -28,6 +29,13 @@ pub struct CatalogStats {
     pub visuals: usize,
     pub audibles: usize,
     pub custom: usize,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct CatalogSyncResult {
+    pub stats: CatalogStats,
+    pub online_ok: bool,
+    pub cancelled: bool,
 }
 
 #[derive(Default)]
@@ -88,38 +96,94 @@ impl AssetService {
 
     /// Synchronizes the remote catalog under a 60s background task budget when `force` is true
     /// or the local catalog cache is missing/stale.
+    #[allow(dead_code)]
     pub fn sync_catalog_with_task(&mut self, force: bool) -> CatalogStats {
+        self.sync_catalog_with_task_result(force).stats
+    }
+
+    pub fn sync_catalog_with_task_result(&mut self, force: bool) -> CatalogSyncResult {
         self.ensure_loaded_from_cache();
         if !force && self.catalog_is_fresh {
-            return self.stats();
+            return CatalogSyncResult {
+                stats: self.stats(),
+                online_ok: true,
+                cancelled: false,
+            };
         }
 
-        let task = host::begin_task("AMII: Synchronizing asset catalog", false);
+        let task = host::begin_task("AMII: Synchronizing asset catalog", true);
 
+        if task.is_cancelled() {
+            drop(task);
+            return CatalogSyncResult {
+                stats: self.stats(),
+                online_ok: false,
+                cancelled: true,
+            };
+        }
         task.report(0, Some(4), Some("Fetching visual memes..."));
-        let visuals: Vec<VisualAssetRepresentation> =
+        let (visuals, visuals_ok): (Vec<VisualAssetRepresentation>, bool) =
             self.fetch_and_cache("visuals", "catalog_visuals.json", fallback_visuals);
+        if !visuals_ok {
+            task.report(4, Some(4), Some("Catalog sync offline"));
+            drop(task);
+            return CatalogSyncResult {
+                stats: self.stats(),
+                online_ok: false,
+                cancelled: false,
+            };
+        }
 
+        if task.is_cancelled() {
+            drop(task);
+            return CatalogSyncResult {
+                stats: self.stats(),
+                online_ok: false,
+                cancelled: true,
+            };
+        }
         task.report(1, Some(4), Some("Fetching audio clips..."));
-        let audibles: Vec<AudibleRepresentation> =
+        let (audibles, audibles_ok): (Vec<AudibleRepresentation>, bool) =
             self.fetch_and_cache("audible", "catalog_audible.json", Vec::new);
 
+        if task.is_cancelled() {
+            drop(task);
+            return CatalogSyncResult {
+                stats: self.stats(),
+                online_ok: false,
+                cancelled: true,
+            };
+        }
         task.report(2, Some(4), Some("Fetching character metadata..."));
-        let characters: Vec<CharacterRepresentation> =
+        let (characters, chars_ok): (Vec<CharacterRepresentation>, bool) =
             self.fetch_and_cache("characters", "catalog_characters.json", Vec::new);
 
+        if task.is_cancelled() {
+            drop(task);
+            return CatalogSyncResult {
+                stats: self.stats(),
+                online_ok: false,
+                cancelled: true,
+            };
+        }
         task.report(3, Some(4), Some("Fetching anime metadata..."));
-        let anime: Vec<AnimeRepresentation> =
+        let (anime, anime_ok): (Vec<AnimeRepresentation>, bool) =
             self.fetch_and_cache("anime", "catalog_anime.json", Vec::new);
 
         self.apply_catalog(visuals, audibles, characters, anime);
         self.rescan_custom_assets();
         self.catalog_loaded = true;
-        self.catalog_is_fresh = true;
+        if visuals_ok {
+            self.catalog_is_fresh = true;
+        }
         task.report(4, Some(4), Some("Catalog updated"));
         drop(task);
 
-        self.stats()
+        CatalogSyncResult {
+            stats: self.stats(),
+            online_ok: visuals_ok && audibles_ok && chars_ok && anime_ok,
+            cancelled: false,
+        }
     }
 
     fn apply_catalog(
@@ -173,7 +237,7 @@ impl AssetService {
         endpoint: &str,
         cache_name: &str,
         fallback: fn() -> T,
-    ) -> T {
+    ) -> (T, bool) {
         let cache_path = self.plugin_dir.as_deref().map(|d| join_path(d, cache_name));
         let url = format!("{API_BASE}/{endpoint}");
         let mut req = HttpRequest::get(&url);
@@ -186,14 +250,14 @@ impl AssetService {
                         if let Some(ref path) = cache_path {
                             let _ = host::fs::write_file(path, &text);
                         }
-                        return parsed;
+                        return (parsed, true);
                     }
                 }
             }
         }
 
         let (cached, _) = self.read_cached_only(cache_name, fallback);
-        cached
+        (cached, false)
     }
 
     pub fn rescan_custom_assets(&mut self) -> usize {
@@ -290,6 +354,15 @@ impl AssetService {
         categories: Vec<u8>,
         is_suggestive: bool,
     ) -> Result<CustomAssetEntry, Error> {
+        if bytes.is_empty() {
+            return Err(Error::Invalid("custom asset file is empty".into()));
+        }
+        if bytes.len() > MAX_CUSTOM_ASSET_BYTES {
+            return Err(Error::Invalid(format!(
+                "custom asset exceeds maximum size of {MAX_CUSTOM_ASSET_BYTES} bytes (got {} bytes)",
+                bytes.len()
+            )));
+        }
         let dir = self
             .plugin_dir
             .as_deref()
@@ -330,13 +403,24 @@ impl AssetService {
     }
 
     pub fn delete_custom_asset(&mut self, id: &str) -> Result<bool, Error> {
-        let before = self.custom_imported.len();
-        self.custom_imported.retain(|e| e.id != id);
-        if self.custom_imported.len() != before {
-            self.save_custom_index()?;
-            return Ok(true);
+        let removed_files: Vec<String> = self
+            .custom_imported
+            .iter()
+            .filter(|e| e.id == id)
+            .map(|e| e.file_name.clone())
+            .collect();
+        if removed_files.is_empty() {
+            return Ok(false);
         }
-        Ok(false)
+        self.custom_imported.retain(|e| e.id != id);
+        if let Some(dir) = self.plugin_dir.as_deref() {
+            for file_name in removed_files {
+                let path = join_path(dir, &file_name);
+                let _ = host::fs::write_bytes(&path, &[]);
+            }
+        }
+        self.save_custom_index()?;
+        Ok(true)
     }
 
     fn save_custom_index(&self) -> Result<(), Error> {
@@ -404,11 +488,11 @@ impl AssetService {
                 .map(|s| s.trim().to_ascii_lowercase())
                 .filter(|s| !s.is_empty())
                 .collect();
-            let preferred_genders: HashSet<&str> = settings
+            let preferred_genders: HashSet<String> = settings
                 .preferred_genders
                 .iter()
-                .map(|s| s.trim())
-                .filter(|s| !s.is_empty())
+                .map(|s| s.trim().to_ascii_lowercase())
+                .filter(|s| matches!(s.as_str(), "female" | "male" | "other"))
                 .collect();
 
             for rep in &self.visuals {
@@ -622,6 +706,41 @@ impl AssetService {
         Some((format!("data:{mime};base64,{b64}"), Some(cache_name), mime))
     }
 
+    /// Loads visual strictly from local cache/custom file without making network requests,
+    /// returning `None` without base64-encoding if the raw file is empty or exceeds `max_raw_bytes`.
+    pub fn load_cached_visual_only_bounded(
+        &self,
+        cached_file: Option<&str>,
+        source_path: &str,
+        is_custom: bool,
+        mime_type: &str,
+        max_raw_bytes: usize,
+    ) -> Option<String> {
+        let path = if is_custom {
+            cached_file.unwrap_or(source_path).to_owned()
+        } else if let (Some(dir), Some(file)) = (self.plugin_dir.as_deref(), cached_file) {
+            if file.contains('/') || file.contains('\\') {
+                file.to_owned()
+            } else {
+                join_path(dir, file)
+            }
+        } else {
+            return None;
+        };
+
+        if let Ok(stat) = host::fs::stat(&path) {
+            if stat.size == 0 || stat.size > max_raw_bytes as u64 {
+                return None;
+            }
+        }
+
+        let bytes = host::fs::read_bytes(&path).ok()?;
+        if bytes.is_empty() || bytes.len() > max_raw_bytes {
+            return None;
+        }
+        Some(format!("data:{mime_type};base64,{}", STANDARD.encode(&bytes)))
+    }
+
     /// Loads visual strictly from local cache/custom file without making network requests.
     pub fn load_cached_visual_only(
         &self,
@@ -630,25 +749,13 @@ impl AssetService {
         is_custom: bool,
         mime_type: &str,
     ) -> Option<String> {
-        if is_custom {
-            let path = cached_file.unwrap_or(source_path);
-            let bytes = host::fs::read_bytes(path).ok()?;
-            return Some(format!("data:{mime_type};base64,{}", STANDARD.encode(&bytes)));
-        }
-
-        if let (Some(dir), Some(file)) = (self.plugin_dir.as_deref(), cached_file) {
-            let path = if file.contains('/') || file.contains('\\') {
-                file.to_owned()
-            } else {
-                join_path(dir, file)
-            };
-            if let Ok(bytes) = host::fs::read_bytes(&path) {
-                if !bytes.is_empty() {
-                    return Some(format!("data:{mime_type};base64,{}", STANDARD.encode(&bytes)));
-                }
-            }
-        }
-        None
+        self.load_cached_visual_only_bounded(
+            cached_file,
+            source_path,
+            is_custom,
+            mime_type,
+            usize::MAX,
+        )
     }
 
     /// Loads cached visual by file name or remote path (for Previous Meme replay).
@@ -920,5 +1027,184 @@ mod tests {
         svc.ensure_loaded_from_cache();
         assert!(!svc.is_catalog_fresh());
         assert_eq!(svc.stats().visuals, 7);
+    }
+
+    #[test]
+    fn custom_asset_import_guards_and_delete_truncates() {
+        let _mock = openidea_plugin::mock::MockHost::install();
+        let mut svc = AssetService::default();
+        svc.ensure_loaded_from_cache();
+        let dir = svc.plugin_dir().unwrap().to_owned();
+
+        assert!(svc.import_custom_asset("empty.gif", &[], vec![3], false).is_err());
+
+        let oversized = vec![1u8; MAX_CUSTOM_ASSET_BYTES + 1];
+        assert!(svc.import_custom_asset("big.gif", &oversized, vec![3], false).is_err());
+
+        let entry = svc
+            .import_custom_asset("ok.gif", b"GIF89a-test", vec![3], false)
+            .expect("valid custom asset should import");
+        let stored_path = join_path(&dir, &entry.file_name);
+        assert_eq!(host::fs::read_bytes(&stored_path).unwrap(), b"GIF89a-test");
+
+        assert!(svc.delete_custom_asset(&entry.id).unwrap());
+        assert!(host::fs::read_bytes(&stored_path).unwrap().is_empty());
+        assert!(!svc.delete_custom_asset(&entry.id).unwrap());
+    }
+
+    #[test]
+    fn load_cached_visual_only_bounded_enforces_empty_and_limit() {
+        let _mock = openidea_plugin::mock::MockHost::install();
+        let mut svc = AssetService::default();
+        svc.ensure_loaded_from_cache();
+        let dir = svc.plugin_dir().unwrap().to_owned();
+
+        let empty_path = join_path(&dir, "empty.gif");
+        let small_path = join_path(&dir, "small.gif");
+        let large_path = join_path(&dir, "large.gif");
+        host::fs::write_bytes(&empty_path, &[]).unwrap();
+        host::fs::write_bytes(&small_path, b"small-gif").unwrap();
+        host::fs::write_bytes(&large_path, &[7u8; 100]).unwrap();
+
+        assert_eq!(
+            svc.load_cached_visual_only_bounded(Some(&empty_path), &empty_path, true, "image/gif", 50),
+            None
+        );
+        assert_eq!(
+            svc.load_cached_visual_only_bounded(Some("empty.gif"), "a/empty.gif", false, "image/gif", 50),
+            None
+        );
+        assert_eq!(
+            svc.load_cached_visual_only_bounded(Some(&large_path), &large_path, true, "image/gif", 50),
+            None
+        );
+        assert_eq!(
+            svc.load_cached_visual_only_bounded(Some("large.gif"), "a/large.gif", false, "image/gif", 50),
+            None
+        );
+        assert!(svc
+            .load_cached_visual_only_bounded(Some("small.gif"), "a/small.gif", false, "image/gif", 50)
+            .is_some());
+        assert!(svc
+            .load_cached_visual_only(Some(&large_path), &large_path, true, "image/gif")
+            .is_some());
+    }
+
+    #[test]
+    fn offline_sync_aborts_after_first_failure_and_keeps_not_fresh() {
+        let mock = openidea_plugin::mock::MockHost::install()
+            .with_capabilities(&["net:amii.api.unthrottled.io"]);
+        let mut svc = AssetService::default();
+
+        let res = svc.sync_catalog_with_task_result(true);
+        assert!(!res.online_ok);
+        assert!(!res.cancelled);
+        assert!(!svc.is_catalog_fresh());
+        assert_eq!(mock.requests().len(), 1);
+    }
+
+    #[test]
+    fn online_sync_marks_fresh_and_fetches_all_endpoints() {
+        let mock = openidea_plugin::mock::MockHost::install()
+            .with_capabilities(&["net:amii.api.unthrottled.io"]);
+        mock.on_fetch(|_| {
+            Ok(openidea_plugin::HttpResponse {
+                status: 200,
+                headers: Vec::new(),
+                body: b"[]".to_vec(),
+            })
+        });
+        let mut svc = AssetService::default();
+
+        let res = svc.sync_catalog_with_task_result(true);
+        assert!(res.online_ok);
+        assert!(!res.cancelled);
+        assert!(svc.is_catalog_fresh());
+        assert_eq!(mock.requests().len(), 4);
+
+        let stats = svc.sync_catalog_with_task(false);
+        assert_eq!(stats.visuals, res.stats.visuals);
+        assert_eq!(mock.requests().len(), 4);
+    }
+
+    #[test]
+    fn preferred_genders_lowercases_dedups_and_filters_invalid() {
+        let mut svc = AssetService::default();
+        svc.apply_catalog(
+            vec![
+                VisualAssetRepresentation {
+                    id: "v-f".into(),
+                    path: "f.gif".into(),
+                    alt: "F".into(),
+                    cat: vec![MemeAssetCategory::Happy.as_u8()],
+                    chars: vec!["c-f".into()],
+                    aud: None,
+                    lewd: false,
+                    del: false,
+                },
+                VisualAssetRepresentation {
+                    id: "v-m".into(),
+                    path: "m.gif".into(),
+                    alt: "M".into(),
+                    cat: vec![MemeAssetCategory::Happy.as_u8()],
+                    chars: vec!["c-m".into()],
+                    aud: None,
+                    lewd: false,
+                    del: false,
+                },
+                VisualAssetRepresentation {
+                    id: "v-o".into(),
+                    path: "o.gif".into(),
+                    alt: "O".into(),
+                    cat: vec![MemeAssetCategory::Happy.as_u8()],
+                    chars: vec!["c-o".into()],
+                    aud: None,
+                    lewd: false,
+                    del: false,
+                },
+            ],
+            Vec::new(),
+            vec![
+                CharacterRepresentation {
+                    id: "c-f".into(),
+                    anime_id: String::new(),
+                    name: "Girl".into(),
+                    gender: 0,
+                    del: false,
+                },
+                CharacterRepresentation {
+                    id: "c-m".into(),
+                    anime_id: String::new(),
+                    name: "Boy".into(),
+                    gender: 1,
+                    del: false,
+                },
+                CharacterRepresentation {
+                    id: "c-o".into(),
+                    anime_id: String::new(),
+                    name: "Other".into(),
+                    gender: 2,
+                    del: false,
+                },
+            ],
+            Vec::new(),
+        );
+
+        let mut settings = Settings::default();
+        settings.preferred_genders = vec!["Female".into(), "FEMALE".into(), "bogus".into()];
+        let pool = svc.pick_candidate_pool(None, &settings);
+        let ids: Vec<&str> = pool.iter().map(|a| a.id.as_str()).collect();
+        assert_eq!(ids, vec!["v-f"]);
+
+        settings.preferred_genders = vec!["female".into(), "male".into(), "invalid".into()];
+        let pool = svc.pick_candidate_pool(None, &settings);
+        let ids: Vec<&str> = pool.iter().map(|a| a.id.as_str()).collect();
+        assert_eq!(ids, vec!["v-f", "v-m"]);
+
+        settings.preferred_genders = vec!["FEMALE".into(), "Male".into(), "OTHER".into()];
+        assert_eq!(svc.pick_candidate_pool(None, &settings).len(), 3);
+
+        settings.preferred_genders = vec!["invalid".into()];
+        assert_eq!(svc.pick_candidate_pool(None, &settings).len(), 3);
     }
 }

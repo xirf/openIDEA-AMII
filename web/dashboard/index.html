@@ -357,6 +357,7 @@
       <button id="btnPrev" type="button">Previous</button>
       <button id="btnClear" type="button">Clear</button>
       <button id="btnRelax" type="button">Relax MIKU</button>
+      <button id="btnResetOverrides" type="button">Reset Quick Overrides</button>
       <button id="btnSync" type="button">Sync Catalog</button>
       <button id="btnClose" type="button">Close</button>
     </div>
@@ -487,13 +488,18 @@
           <option value="7">Motivation</option>
           <option value="3">Celebration</option>
           <option value="4">Happy</option>
+          <option value="0">Acknowledgement</option>
           <option value="5">Smug</option>
           <option value="8">Welcoming</option>
+          <option value="9">Departure</option>
+          <option value="10">Encouragement</option>
           <option value="12">Shocked</option>
           <option value="13">Disappointment</option>
+          <option value="11">Mocking</option>
           <option value="1">Frustration</option>
           <option value="2">Enraged</option>
           <option value="18">Pouting</option>
+          <option value="6">Waiting</option>
           <option value="17">Patiently Waiting</option>
           <option value="15">Bored</option>
           <option value="16">Tired</option>
@@ -505,6 +511,7 @@
         </label>
         <button id="btnImport" class="primary sm" type="button">Import Image/GIF...</button>
       </div>
+      <div id="importStatus" class="sub" style="margin-bottom:6px;display:none;"></div>
       <div id="customList" class="custom-list"></div>
     </div>
 
@@ -554,6 +561,7 @@
         <div>
           <div class="sub" style="margin-bottom:4px;">Helper script &amp; inbox path</div>
           <div id="hookPathsInfo" class="mono-path"></div>
+          <div class="sub">Note: Hook script and event inbox paths reside on the project host (local or remote SSH server); hooks must run on that same host.</div>
         </div>
       </div>
 
@@ -610,6 +618,8 @@
         ['command-fail', 'command-fail (Any fail)'],
       ];
 
+      const MAX_CUSTOM_ASSET_BYTES = 5200000;
+
       let state = null;
       let activeHookTab = 'agy';
 
@@ -617,9 +627,23 @@
         openidea.postMessage(JSON.stringify(msg));
       }
 
+      function setImportStatus(message, isError) {
+        const el = document.getElementById('importStatus');
+        if (!el) return;
+        if (!message) {
+          el.textContent = '';
+          el.style.display = 'none';
+          el.style.color = '';
+          return;
+        }
+        el.textContent = message;
+        el.style.display = 'block';
+        el.style.color = isError ? 'var(--openidea-danger, #f75464)' : 'var(--openidea-fg-muted)';
+      }
+
       function toBase64(bytes) {
         let binary = '';
-        const chunk = 0x8000;
+        const chunk = 4096;
         for (let i = 0; i < bytes.length; i += chunk) {
           binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
         }
@@ -669,6 +693,20 @@
         }
       }
 
+      function getHookEvents(fallback) {
+        if (state && state.config && Array.isArray(state.config.hookEventWhitelist)) {
+          return state.config.hookEventWhitelist;
+        }
+        return Array.isArray(fallback) ? fallback : ['test-pass'];
+      }
+
+      function getHookCommands(fallback) {
+        if (state && state.config && Array.isArray(state.config.hookCommandWhitelist)) {
+          return state.config.hookCommandWhitelist;
+        }
+        return Array.isArray(fallback) ? fallback : [];
+      }
+
       function renderHookWhitelists(cfg) {
         const events = Array.isArray(cfg.hookEventWhitelist) ? cfg.hookEventWhitelist : ['test-pass'];
         const eventSet = new Set(events.map((e) => String(e).toLowerCase()));
@@ -682,8 +720,12 @@
           cb.type = 'checkbox';
           cb.checked = eventSet.has(key);
           cb.addEventListener('change', () => {
-            const next = events.filter((e) => String(e).toLowerCase() !== key);
+            const cur = getHookEvents(events);
+            const next = cur.filter((e) => String(e).toLowerCase() !== key);
             if (cb.checked) next.push(key);
+            if (state && state.config) {
+              state.config.hookEventWhitelist = next;
+            }
             post({ type: 'updateSetting', key: 'hookEventWhitelist', value: next });
           });
           const span = document.createElement('span');
@@ -705,7 +747,12 @@
           x.type = 'button';
           x.textContent = '×';
           x.addEventListener('click', () => {
-            const next = events.filter((e) => e !== name);
+            const cur = getHookEvents(events);
+            const next = cur.filter((e) => e !== name);
+            if (state && state.config) {
+              state.config.hookEventWhitelist = next;
+              renderHookWhitelists(state.config);
+            }
             post({ type: 'updateSetting', key: 'hookEventWhitelist', value: next });
           });
           chip.appendChild(x);
@@ -723,7 +770,12 @@
           x.type = 'button';
           x.textContent = '×';
           x.addEventListener('click', () => {
-            const next = cmds.filter((c) => c !== cmd);
+            const cur = getHookCommands(cmds);
+            const next = cur.filter((c) => c !== cmd);
+            if (state && state.config) {
+              state.config.hookCommandWhitelist = next;
+              renderHookWhitelists(state.config);
+            }
             post({ type: 'updateSetting', key: 'hookCommandWhitelist', value: next });
           });
           chip.appendChild(x);
@@ -732,8 +784,11 @@
       }
 
       function renderHookSnippet() {
-        const script = (state && state.hookScriptPath) || '<pluginDir>/amii-hook.py';
-        const cmdLine = 'python3 "' + script + '"';
+        const script = (state && state.hookScriptPath) || '<pluginDir>/amii-hook.sh';
+        const isWin = /\.ps1$/i.test(script) || /^[A-Za-z]:\\/.test(script);
+        const cmdLine = isWin
+          ? 'powershell -NoProfile -ExecutionPolicy Bypass -File "' + script + '"'
+          : 'sh "' + script + '"';
         let text = '';
         if (activeHookTab === 'agy') {
           text =
@@ -778,6 +833,9 @@
               2
             );
         } else if (activeHookTab === 'codex') {
+          const notifyArr = isWin
+            ? ['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script]
+            : ['sh', script];
           text =
             '// ~/.codex/hooks.json (for Bash PostToolUse & Stop)\n' +
             JSON.stringify(
@@ -796,15 +854,16 @@
               2
             ) +
             '\n\n# Or in ~/.codex/config.toml (for agent-stop turn notifications):\n' +
-            'notify = ["python3", ' +
-            JSON.stringify(script) +
-            ']';
+            'notify = ' +
+            JSON.stringify(notifyArr);
         } else {
+          const exitVar = isWin ? '$LASTEXITCODE' : '$?';
           text =
             '# Run after any test command:\n' +
             cmdLine +
-            ' --cmd "cargo test" --exit $?\n\n' +
-            '# Or emit a custom whitelisted event:\n' +
+            ' --cmd "cargo test" --exit ' +
+            exitVar +
+            '\n\n# Or emit a custom whitelisted event:\n' +
             cmdLine +
             ' --event deploy --outcome positive --category smug --title "Shipped!"';
         }
@@ -895,6 +954,7 @@
       document.getElementById('btnPrev').addEventListener('click', () => post({ type: 'previousMeme' }));
       document.getElementById('btnClear').addEventListener('click', () => post({ type: 'clearMeme' }));
       document.getElementById('btnRelax').addEventListener('click', () => post({ type: 'relaxMiku' }));
+      document.getElementById('btnResetOverrides').addEventListener('click', () => post({ type: 'resetOverrides' }));
       document.getElementById('btnSync').addEventListener('click', () => post({ type: 'syncAssets' }));
       document.getElementById('btnRescan').addEventListener('click', () => post({ type: 'rescanCustom' }));
       document.getElementById('btnClose').addEventListener('click', () => {
@@ -909,12 +969,28 @@
       });
 
       document.getElementById('btnImport').addEventListener('click', async () => {
+        setImportStatus('', false);
         try {
           const file = await openidea.openFile({
             filters: [{ name: 'Images & GIFs', extensions: ['gif', 'webp', 'png', 'jpg', 'jpeg'] }],
           });
-          if (!file || !file.data) return;
+          if (!file) return;
+          if (!file.data) {
+            setImportStatus('Import failed: selected file is empty (0 bytes).', true);
+            return;
+          }
           const bytes = new Uint8Array(file.data);
+          if (bytes.length === 0) {
+            setImportStatus('Import failed: selected file is empty (0 bytes).', true);
+            return;
+          }
+          if (bytes.length > MAX_CUSTOM_ASSET_BYTES) {
+            setImportStatus(
+              'Import failed: file size (' + bytes.length + ' bytes) exceeds the 5,200,000 byte limit.',
+              true
+            );
+            return;
+          }
           post({
             type: 'importCustom',
             fileName: file.name || 'custom.gif',
@@ -922,7 +998,13 @@
             category: Number(document.getElementById('selImportCat').value),
             isSuggestive: document.getElementById('chkImportSuggestive').checked,
           });
-        } catch (_) {}
+          setImportStatus('Imported ' + (file.name || 'custom.gif') + '.', false);
+        } catch (err) {
+          setImportStatus(
+            'Import failed: ' + (err && err.message ? err.message : String(err || 'unknown error')),
+            true
+          );
+        }
       });
 
       function bindSetting(id, key, extract) {
@@ -960,7 +1042,10 @@
         if (!val || !state) return;
         const cur = Array.isArray(state.config.hookEventWhitelist) ? state.config.hookEventWhitelist : [];
         if (!cur.some((e) => String(e).toLowerCase() === val.toLowerCase())) {
-          post({ type: 'updateSetting', key: 'hookEventWhitelist', value: [...cur, val] });
+          const next = [...cur, val];
+          state.config.hookEventWhitelist = next;
+          renderHookWhitelists(state.config);
+          post({ type: 'updateSetting', key: 'hookEventWhitelist', value: next });
         }
         input.value = '';
       });
@@ -971,7 +1056,10 @@
         if (!val || !state) return;
         const cur = Array.isArray(state.config.hookCommandWhitelist) ? state.config.hookCommandWhitelist : [];
         if (!cur.some((c) => String(c).toLowerCase() === val.toLowerCase())) {
-          post({ type: 'updateSetting', key: 'hookCommandWhitelist', value: [...cur, val] });
+          const next = [...cur, val];
+          state.config.hookCommandWhitelist = next;
+          renderHookWhitelists(state.config);
+          post({ type: 'updateSetting', key: 'hookCommandWhitelist', value: next });
         }
         input.value = '';
       });
@@ -990,20 +1078,29 @@
         const el = document.getElementById('hookSnippet');
         const text = el.textContent || '';
         const btn = document.getElementById('btnCopySnippet');
+        let copied = false;
         try {
-          await navigator.clipboard.writeText(text);
-          btn.textContent = 'Copied!';
-          setTimeout(() => { btn.textContent = 'Copy Snippet'; }, 1500);
-        } catch (_) {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(text);
+            copied = true;
+          }
+        } catch (_) {}
+        if (!copied) {
           const range = document.createRange();
           range.selectNodeContents(el);
           const sel = window.getSelection();
-          sel.removeAllRanges();
-          sel.addRange(range);
-          document.execCommand('copy');
-          btn.textContent = 'Copied!';
-          setTimeout(() => { btn.textContent = 'Copy Snippet'; }, 1500);
+          if (sel) {
+            sel.removeAllRanges();
+            sel.addRange(range);
+          }
+          try {
+            copied = document.execCommand('copy') === true;
+          } catch (_) {
+            copied = false;
+          }
         }
+        btn.textContent = copied ? 'Copied!' : 'Copy failed';
+        setTimeout(() => { btn.textContent = 'Copy Snippet'; }, 1500);
       });
 
       document.getElementById('rngVolume').addEventListener('input', (e) => {
